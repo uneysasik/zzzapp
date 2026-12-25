@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Build outputs
+build/
+dist/
+Output/
+*.spec
+
+# Virtual environments
+.venv/
+venv/
+.env/
+
+# Local/editor/OS files
+.DS_Store
+Thumbs.db
+*.log
