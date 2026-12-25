@@ -1,0 +1,87 @@
+# Zzzapp
+
+Zzzapp is a lightweight Windows utility for scheduling power actions with a simple countdown or clock-time timer. It can also provide optional phone controls over your local network.
+
+## Features
+
+- Countdown and clock-time scheduling.
+- Windows actions: shut down, sleep, hibernate, restart, lock, and sign out.
+- Optional gradual volume reduction before the scheduled action.
+- Optional screen-off timer.
+- Optional phone control through a QR code: check the timer, add 15 minutes, cancel it, wake the screen, or turn the screen off.
+- System-tray controls and optional launch with Windows.
+- Interface languages: Turkish, English, Dutch, and French.
+- Optional update check through the public `latest.json` manifest.
+
+## Download
+
+Download **Zzzapp-Setup.exe** from [GitHub Releases](https://github.com/uneysasik/zzzapp/releases/latest).
+
+## Phone-control security
+
+Phone control is intended for a trusted private local network. The app starts a small HTTP server on the PC and uses a randomly generated URL token included in the QR code. The installer adds a Windows Firewall rule limited to the local subnet. The local HTTP connection is not encrypted. Do not use phone control on public or untrusted Wi-Fi networks, and do not share the QR code with people you do not trust.
+
+## Run without installing
+
+1. Extract the project files into one folder.
+2. Double-click `Zzzapp.bat`.
+3. On first run, the batch file installs the required Python packages and starts the app.
+
+Requirements: Windows and Python 3.10 or newer.
+
+## Build the Windows installer
+
+Requirements: Windows, Python 3.10 or newer, and Inno Setup 6.
+
+Run `build_windows.bat`. The script builds the app with PyInstaller and creates `Output\Zzzapp-Setup.exe` with Inno Setup.
+
+Code signing is optional. Configure `SIGN_PFX` and `SIGN_PASS` and make sure `signtool.exe` is available on `PATH` to sign the executable and installer. Unsigned builds may trigger a Windows SmartScreen warning.
+
+## Update manifest
+
+The app reads:
+
+`https://raw.githubusercontent.com/uneysasik/zzzapp/main/latest.json`
+
+When publishing an update, upload the new installer to GitHub Releases and update the manifest's version and URL fields.
+
+## Links
+
+- UNYS Software Hub: https://unys-software-hub.pages.dev/
+- Support: https://buymeacoffee.com/uneys_asik
+
+---
+
+## Türkçe
+
+Zzzapp, Windows bilgisayarınızı geri sayım veya belirli bir saate göre kapatmak, uykuya almak ya da başka bir güç işlemi uygulamak için tasarlanmış hafif bir yardımcı programdır. İsteğe bağlı olarak aynı yerel ağdaki bir telefondan da kontrol edilebilir.
+
+### Özellikler
+
+- Geri sayım ve saat bazlı zamanlama.
+- Bilgisayarı kapatma, uyku, hazırda bekletme, yeniden başlatma, kilitleme ve oturumu kapatma.
+- Zamanlanan işlemden önce isteğe bağlı kademeli ses kısma.
+- İsteğe bağlı ekran kapatma zamanlayıcısı.
+- QR koduyla telefondan kontrol: zamanlayıcı durumunu görme, 15 dakika ekleme, iptal etme, ekranı uyandırma veya kapatma.
+- Sistem tepsisi kontrolleri ve isteğe bağlı Windows başlangıcı.
+- Türkçe, İngilizce, Hollandaca ve Fransızca arayüz.
+
+### İndirme
+
+**Zzzapp-Setup.exe** kurulum dosyasını [GitHub Releases](https://github.com/uneysasik/zzzapp/releases/latest) sayfasından indirebilirsiniz.
+
+### Telefon kontrolü güvenliği
+
+Telefon kontrolü güvenilir bir özel yerel ağ için tasarlanmıştır. Uygulama bilgisayarda küçük bir HTTP sunucusu başlatır ve QR kodunun içinde rastgele oluşturulan bir URL anahtarı kullanır. Kurulum, yalnızca yerel alt ağdan erişime izin veren bir Windows Güvenlik Duvarı kuralı ekler. Yerel HTTP bağlantısı şifrelenmez. Bu nedenle telefon kontrolünü halka açık veya güvenilmeyen Wi-Fi ağlarında kullanmayın ve QR kodunu başkalarıyla paylaşmayın.
+
+### Kurulumsuz çalıştırma
+
+Dosyaları aynı klasöre çıkarın ve `Zzzapp.bat` dosyasına çift tıklayın. İlk çalıştırmada gerekli Python paketleri yüklenir. Windows ve Python 3.10 veya üzeri gerekir.
+
+### Windows kurulum paketi oluşturma
+
+Windows, Python 3.10+ ve Inno Setup 6 gereklidir. `build_windows.bat` dosyasını çalıştırın. Kurulum dosyası `Output\Zzzapp-Setup.exe` konumuna oluşturulur.
+
+## Sürüm
+
+İlk yayınlanan sürüm: 1.1
