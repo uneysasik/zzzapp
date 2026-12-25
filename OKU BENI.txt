@@ -1,0 +1,43 @@
+ZZZAPP v1.1  -  UNYS Software Hub
+===========
+Elektrik sayaci tarzi zamanli kapatma / uyku programi + telefondan kontrol.
+
+HIZLI BASLANGIC (kurulumsuz)
+  1) Klasordeki tum dosyalari bir yere cikar.
+  2) "Zzzapp.bat" dosyasina cift tikla. Ilk seferde gerekli paketleri kurar.
+  3) Telefon icin pencerenin sol ustundeki telefon ikonuna tikla ve QR kodu okut.
+     Telefon baglanmazsa QR penceresindeki "Telefon baglantisini onar" dugmesine bas
+     (Windows bir kez izin ister, sonra kalici olur).
+
+TELEFONDAN EKRANI ACMA / KAPATMA
+  Telefon sayfasinin altindaki "Ekrani ac" dugmesi, kararmis monitoru fareyi oynatmis gibi uyandirir.
+  "Ekrani kapat" monitoru hemen karartir. Bilgisayar UYKUDAYSA calismaz (program da uyur).
+
+KURULUM PROGRAMI URETMEK (baskalarina vermek icin)
+  1) Python 3.10+ ve Inno Setup 6'yi kur (jrsoftware.org).
+  2) "build_windows.bat" dosyasina cift tikla  ->  Output\Zzzapp-Setup.exe
+  Kurulum sihirbazi: Baslat menusu kisayolu, istege bagli "Windows ile baslat",
+  guvenlik duvari izni, kaldirma programi (TR / EN / NL / FR).
+
+KOD IMZALAMA
+  Imzasiz programlar Windows SmartScreen'de "Bilinmeyen yayinci" uyarisi gosterebilir
+  ("Ek bilgi" -> "Yine de calistir"). Imzalamak icin bir kod imzalama sertifikasi gerekir;
+  build_windows.bat SIGN_PFX / SIGN_PASS degiskenleri ayarliysa exe'yi ve kurulumu otomatik imzalar.
+
+GUNCELLEME DENETIMI (GitHub ile)
+  1) github.com/uneysasik altinda herkese acik (public) "zzzapp" adli bir depo olustur.
+  2) Bu klasordeki latest.json dosyasini depoya yukle (main dalina).
+  3) Yeni surum cikinca: kurulum dosyasini deponun "Releases" bolumune yukle ve latest.json'daki
+     "version" degerini yukselt. Program acilista dosyayi okur, yeni surum varsa tepsi menusunde
+     "Guncelleme var" cikar. Hicbir kullanici verisi gonderilmez.
+  Depo adi farkliysa zzzapp.pyw icindeki UPDATE_URL satirini degistir.
+  (Kurulum dosyasi buyuk oldugu icin Cloudflare Pages yerine GitHub Releases kullan; Pages dosya basina 25 MB siniri vardir.)
+
+KAHVE SIMGESI (Buy Me a Coffee)
+  Adres zzzapp.pyw icindeki COFFEE_URL satirinda: https://buymeacoffee.com/uneys_asik
+  Bos birakilirsa kahve simgesi gizlenir. Doluyken simge pencerede ve tepsi menusunde gorunur.
+
+OZELLIKLER
+  Eylem: kapat, uyku, hazirda beklet, yeniden baslat, kilitle, oturumu kapat
+  Sure ve Saat modu | sesi yavasca kisma | ekrani kapatma | telefon kontrolu (+15 dk, iptal)
+  Arayuz: Turkce, English, Nederlands, Francais
