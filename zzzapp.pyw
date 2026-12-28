@@ -43,7 +43,7 @@ except Exception:
     QSoundEffect = None
 
 APP = "Zzzapp"
-VERSION = "1.2"
+VERSION = "1.3"
 # Güncelleme denetimi için latest.json adresi (https). Boşsa özellik kapalı kalır.
 # Örnek: "https://raw.githubusercontent.com/KULLANICI/zzzapp/main/latest.json"
 UPDATE_URL = "https://raw.githubusercontent.com/uneysasik/zzzapp/main/latest.json"
@@ -57,6 +57,9 @@ SERVER_NAME = "Zzzapp_single_instance"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUNONCE_KEY = r"Software\Microsoft\Windows\CurrentVersion\RunOnce"
 ACTIONS = ["shutdown", "sleep", "hibernate", "restart", "lock", "logoff"]
+KEYBOARD_KEYS = {"enter", "tab", "escape", "backspace", "delete", "left", "right", "up", "down",
+                 "home", "end", "pageup", "pagedown", "insert", "space",
+                 *(f"f{i}" for i in range(1, 13))}
 FADE_ACTIONS = {"shutdown", "sleep", "hibernate", "restart", "logoff"}
 AMBER = QColor("#ffb43c")
 PANEL = QColor("#14171c")
@@ -167,6 +170,9 @@ STR["en"].update({
     "pad_surface": "Touch area", "scroll_hint": "Scroll",
     "mouse_left": "Left click", "mouse_right": "Right click",
     "quick_set": "QUICK TIMER", "quick_add": "ADD TIME",
+    "tab_keyboard": "Keyboard", "keyboard_hint": "Tap here and type to send text to your PC",
+    "keyboard_placeholder": "Type here…", "keyboard_note": "Text is sent to the active Windows window.",
+    "keyboard_mod_hint": "Modifier keys stay active until tapped again.",
 })
 STR["tr"].update({
     "tab_timer": "Zamanlayıcı", "tab_touch": "Touchpad",
@@ -174,6 +180,9 @@ STR["tr"].update({
     "pad_surface": "Dokunmatik alan", "scroll_hint": "Kaydır",
     "mouse_left": "Sol tık", "mouse_right": "Sağ tık",
     "quick_set": "HIZLI SÜRELER", "quick_add": "SÜRE EKLE",
+    "tab_keyboard": "Klavye", "keyboard_hint": "Buraya dokun ve yaz; metin bilgisayara gönderilir",
+    "keyboard_placeholder": "Buraya yaz…", "keyboard_note": "Metin, Windows'ta etkin pencereye gönderilir.",
+    "keyboard_mod_hint": "Ctrl, Alt, Shift ve Win tekrar dokunana kadar etkin kalır.",
 })
 STR["nl"].update({
     "tab_timer": "Timer", "tab_touch": "Touchpad",
@@ -181,6 +190,9 @@ STR["nl"].update({
     "pad_surface": "Aanraakvlak", "scroll_hint": "Scrollen",
     "mouse_left": "Linkermuisknop", "mouse_right": "Rechtermuisknop",
     "quick_set": "SNELLE TIMER", "quick_add": "TIJD TOEVOEGEN",
+    "tab_keyboard": "Toetsenbord", "keyboard_hint": "Tik hier en typ om tekst naar je pc te sturen",
+    "keyboard_placeholder": "Typ hier…", "keyboard_note": "Tekst wordt naar het actieve Windows-venster gestuurd.",
+    "keyboard_mod_hint": "Modificatietoetsen blijven actief tot je er opnieuw op tikt.",
 })
 STR["fr"].update({
     "tab_timer": "Minuteur", "tab_touch": "Pavé tactile",
@@ -188,23 +200,26 @@ STR["fr"].update({
     "pad_surface": "Zone tactile", "scroll_hint": "Défilement",
     "mouse_left": "Clic gauche", "mouse_right": "Clic droit",
     "quick_set": "MINUTEUR RAPIDE", "quick_add": "AJOUTER DU TEMPS",
+    "tab_keyboard": "Clavier", "keyboard_hint": "Touchez ici et saisissez du texte pour l'envoyer au PC",
+    "keyboard_placeholder": "Saisissez ici…", "keyboard_note": "Le texte est envoyé à la fenêtre Windows active.",
+    "keyboard_mod_hint": "Les touches de modification restent actives jusqu’à un nouveau toucher.",
 })
 
 # QR ile açılan sayfa artık fare kontrolü de sunar; bağlantının güvenlik uyarısını açıkça göster.
 STR["en"].update({
-    "qr_note": "Phone and PC must share a network. A hotspot works too. Add the page to your home screen.\nThe QR code grants mouse control. Use trusted private Wi-Fi only; the local connection is not encrypted.",
+    "qr_note": "Phone and PC must share a network. A hotspot works too. Add the page to your home screen.\nThe QR code grants mouse and keyboard control. Use trusted private Wi-Fi only; the local connection is not encrypted.",
     "touch_note": "Use only on a trusted private network.",
 })
 STR["tr"].update({
-    "qr_note": "Telefon ve bilgisayar aynı ağda olmalı; telefon hotspot'u da olur. Sayfayı ana ekrana ekleyebilirsin.\nQR kodu fare kontrolü de sağlar. Yalnızca güvendiğin özel ağda kullan; yerel bağlantı şifrelenmez.",
+    "qr_note": "Telefon ve bilgisayar aynı ağda olmalı; telefon hotspot'u da olur. Sayfayı ana ekrana ekleyebilirsin.\nQR kodu fare ve klavye kontrolü de sağlar. Yalnızca güvendiğin özel ağda kullan; yerel bağlantı şifrelenmez.",
     "touch_note": "Yalnızca güvendiğin özel ağda kullan.",
 })
 STR["nl"].update({
-    "qr_note": "Telefoon en pc moeten op hetzelfde netwerk zitten; een hotspot werkt ook. Voeg de pagina toe aan je startscherm.\nDe QR-code geeft ook muisbediening. Gebruik alleen vertrouwde privéwifi; de lokale verbinding is niet versleuteld.",
+    "qr_note": "Telefoon en pc moeten op hetzelfde netwerk zitten; een hotspot werkt ook. Voeg de pagina toe aan je startscherm.\nDe QR-code geeft ook muis- en toetsenbordbediening. Gebruik alleen vertrouwde privéwifi; de lokale verbinding is niet versleuteld.",
     "touch_note": "Gebruik alleen op een vertrouwd privénetwerk.",
 })
 STR["fr"].update({
-    "qr_note": "Le téléphone et le PC doivent être sur le même réseau ; un point d’accès mobile convient aussi. Ajoutez la page à l’écran d’accueil.\nLe QR code permet aussi de contrôler la souris. Utilisez uniquement un réseau privé de confiance ; la connexion locale n’est pas chiffrée.",
+    "qr_note": "Le téléphone et le PC doivent être sur le même réseau ; un point d’accès mobile convient aussi. Ajoutez la page à l’écran d’accueil.\nLe QR code permet aussi de contrôler la souris et le clavier. Utilisez uniquement un réseau privé de confiance ; la connexion locale n’est pas chiffrée.",
     "touch_note": "À utiliser uniquement sur un réseau privé de confiance.",
 })
 
@@ -495,6 +510,8 @@ class Bridge(QObject):
     mouse_click = Signal(str)
     mouse_button = Signal(str, bool)
     mouse_scroll = Signal(int)
+    keyboard_text = Signal(str, bool, bool, bool, bool)
+    keyboard_key = Signal(str, int, bool, bool, bool, bool)
 
 
 class Shared:
@@ -563,8 +580,19 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 .row{display:flex;gap:14px}
 .btn.sm{font-size:13px;padding:7px 14px;opacity:.85}.tools{gap:10px}
 .stop{border-color:#ff5c5caa;color:#ff7a7a}
-.navtabs{margin:0 auto 2px;flex-shrink:0}
+.navtabs{margin:0 auto 2px;flex-shrink:0}.navtabs .tab{padding:8px 13px;font-size:13px}
 .touch-view{width:min(100%,440px);gap:14px}
+.keyboard-view{width:min(100%,440px);gap:12px;justify-content:flex-start}
+.key-entry{display:flex;flex-direction:column;gap:8px;width:100%}
+.key-entry label{font-size:12px;line-height:1.4;color:#c49a54;opacity:.9}
+#keyInput{width:100%;min-height:54px;padding:13px 14px;border:1px solid #6b542f;border-radius:12px;outline:none;
+ background:#171b21;color:#f2d5a0;font:17px Consolas,monospace;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+#keyInput:focus{border-color:var(--amber);box-shadow:0 0 0 2px #ffb43c18}
+.key-row{display:flex;gap:7px;width:100%;flex-wrap:wrap;justify-content:center}
+.key-row .btn{flex:1;min-width:48px;padding:10px 8px;font-size:13px;border-radius:10px;touch-action:manipulation}
+.key-row .btn.mod.on{background:#ffb43c30;border-color:var(--amber);color:#ffd58c}
+.key-row .btn.key-wide{flex:1.45}
+.key-row .btn:active{background:#ffb43c30}
 .padwrap{display:flex;align-items:stretch;width:100%;height:min(52vh,400px);min-height:230px;touch-action:none}
 .pad{position:relative;display:flex;align-items:center;justify-content:center;flex:1;min-width:0;
  padding:0 40px 0 12px;border:1px solid var(--line);border-radius:18px;
@@ -590,7 +618,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 .touch-note{font-size:11px;opacity:.58;text-align:center;line-height:1.45}
 #status{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:14px;opacity:.7}
 </style></head><body>
-<div class="tabs navtabs"><button class="tab on" id="tabTimer">{{tab_timer}}</button><button class="tab" id="tabTouch">{{tab_touch}}</button></div>
+<div class="tabs navtabs"><button class="tab on" id="tabTimer">{{tab_timer}}</button><button class="tab" id="tabTouch">{{tab_touch}}</button><button class="tab" id="tabKeyboard">{{tab_keyboard}}</button></div>
 <div id="setup" class="view">
  <div class="tabs"><button class="tab on" id="tdur">{{mode_dur}}</button><button class="tab" id="tclk">{{mode_clk}}</button></div>
  <div class="drums">
@@ -623,9 +651,39 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   </div>
  </div>
  <div class="mousebuttons"><button class="btn" id="leftClick">{{mouse_left}}</button><button class="btn" id="rightClick">{{mouse_right}}</button></div>
- <div class="touch-note">{{touch_note}}</div>
-</div>
-<div id="status"></div>
+  <div class="touch-note">{{touch_note}}</div>
+ </div>
+ <div id="keyboard" class="view keyboard-view hidden">
+  <div class="key-entry">
+   <label for="keyInput">{{keyboard_hint}}</label>
+   <input id="keyInput" type="text" maxlength="512" placeholder="{{keyboard_placeholder}}"
+    enterkeyhint="enter" autocapitalize="off" autocomplete="off" autocorrect="on" spellcheck="true">
+  </div>
+  <div class="key-row" id="modifierKeys">
+   <button class="btn mod" data-mod="ctrl" aria-pressed="false">Ctrl</button>
+   <button class="btn mod" data-mod="alt" aria-pressed="false">Alt</button>
+   <button class="btn mod" data-mod="shift" aria-pressed="false">Shift</button>
+   <button class="btn mod" data-mod="win" aria-pressed="false">Win</button>
+  </div>
+  <div class="touch-note">{{keyboard_mod_hint}}</div>
+  <div class="key-row">
+   <button class="btn" data-key="escape">Esc</button>
+   <button class="btn" data-key="tab">Tab</button>
+   <button class="btn key-wide" data-key="enter">Enter</button>
+   <button class="btn key-wide" data-key="backspace">⌫ Backspace</button>
+  </div>
+  <div class="key-row">
+   <button class="btn" data-key="left">←</button><button class="btn" data-key="up">↑</button>
+   <button class="btn" data-key="down">↓</button><button class="btn" data-key="right">→</button>
+   <button class="btn" data-key="delete">Del</button>
+  </div>
+  <div class="key-row">
+   <button class="btn" data-key="home">Home</button><button class="btn" data-key="end">End</button>
+   <button class="btn" data-key="pageup">PgUp</button><button class="btn" data-key="pagedown">PgDn</button>
+  </div>
+  <div class="touch-note">{{keyboard_note}}<br>{{touch_note}}</div>
+ </div>
+ <div id="status"></div>
 <script>
 const $=s=>document.querySelector(s), ITEM=44;
 const pad=n=>String(n).padStart(2,'0');
@@ -679,7 +737,7 @@ document.querySelectorAll('.chip[data-m]').forEach(b=>b.onclick=()=>setDur(parse
 document.querySelectorAll('#acts .chip').forEach(b=>b.onclick=()=>{action=b.dataset.a;store('act',action);markAct()});
 $('#tdur').onclick=()=>setMode('dur');$('#tclk').onclick=()=>setMode('clk');
 
-let running=false,endLocal=0,online=true,curAct='shutdown',touchMode=false;
+let running=false,endLocal=0,online=true,curAct='shutdown',activeView='timer';
 const fmt=s=>pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60);
 async function poll(){
   try{const r=await fetch('state',{cache:'no-store'});const s=await r.json();
@@ -688,9 +746,11 @@ async function poll(){
   render();
 }
 function render(){
-  $('#setup').classList.toggle('hidden',touchMode||running);
-  $('#run').classList.toggle('hidden',touchMode||!running);
-  $('#touch').classList.toggle('hidden',!touchMode);
+  const timerView=activeView==='timer';
+  $('#setup').classList.toggle('hidden',!timerView||running);
+  $('#run').classList.toggle('hidden',!timerView||!running);
+  $('#touch').classList.toggle('hidden',activeView!=='touch');
+  $('#keyboard').classList.toggle('hidden',activeView!=='keyboard');
   let msg='';
   const rem=Math.max(0,Math.ceil((endLocal-Date.now())/1000));
   if(running){
@@ -706,8 +766,22 @@ async function send(path,body){
   try{await fetch(path,{method:'POST',body:JSON.stringify(body||{})})}catch(e){}
   setTimeout(poll,350);
 }
-$('#tabTimer').onclick=()=>{touchMode=false;$('#tabTimer').classList.add('on');$('#tabTouch').classList.remove('on');render()};
-$('#tabTouch').onclick=()=>{touchMode=true;$('#tabTouch').classList.add('on');$('#tabTimer').classList.remove('on');render()};
+function setPhoneView(view){
+  if(view!=='keyboard'){
+    $('#keyInput').value='';previousPhoneText='';
+    Object.keys(modifierState).forEach(k=>modifierState[k]=false);
+    document.querySelectorAll('#modifierKeys [data-mod]').forEach(b=>{b.classList.remove('on');b.setAttribute('aria-pressed','false')});
+  }
+  activeView=view;
+  $('#tabTimer').classList.toggle('on',view==='timer');
+  $('#tabTouch').classList.toggle('on',view==='touch');
+  $('#tabKeyboard').classList.toggle('on',view==='keyboard');
+  render();
+  if(view==='keyboard')$('#keyInput').focus({preventScroll:true});
+}
+$('#tabTimer').onclick=()=>setPhoneView('timer');
+$('#tabTouch').onclick=()=>setPhoneView('touch');
+$('#tabKeyboard').onclick=()=>setPhoneView('keyboard');
 
 // Touchpad commands are serialized so button release never overtakes pointer movement.
 const mousePad=$('#mousePad'),scrollPad=$('#scrollPad'),leftClick=$('#leftClick');
@@ -716,6 +790,47 @@ function postMouse(path,body){
   mouseQueue=mouseQueue.then(()=>fetch(path,{method:'POST',body:JSON.stringify(body||{})})).catch(()=>{});
   return mouseQueue;
 }
+let keyboardQueue=Promise.resolve();
+function postKeyboard(path,body){
+  keyboardQueue=keyboardQueue.then(()=>fetch(path,{method:'POST',body:JSON.stringify(body||{})})).catch(()=>{});
+  return keyboardQueue;
+}
+const modifierState={ctrl:false,alt:false,shift:false,win:false};
+function keyboardModifiers(){return {...modifierState}}
+function sendPhoneKey(key,repeat=1){
+  postKeyboard('keyboard/key',{key,repeat,...keyboardModifiers()});
+}
+const phoneInput=$('#keyInput');
+let previousPhoneText='',phoneComposing=false;
+function syncPhoneText(){
+  if(phoneComposing)return;
+  const oldChars=Array.from(previousPhoneText),newChars=Array.from(phoneInput.value);
+  let prefix=0;while(prefix<oldChars.length&&prefix<newChars.length&&oldChars[prefix]===newChars[prefix])prefix++;
+  const removed=oldChars.length-prefix,added=newChars.slice(prefix).join('');
+  for(let left=removed;left>0;left-=30)postKeyboard('keyboard/key',{key:'backspace',repeat:Math.min(left,30),...keyboardModifiers()});
+  if(added)postKeyboard('keyboard/text',{text:added,...keyboardModifiers()});
+  previousPhoneText=phoneInput.value;
+  if(newChars.length>=500){phoneInput.value='';previousPhoneText=''}
+  try{phoneInput.setSelectionRange(phoneInput.value.length,phoneInput.value.length)}catch(e){}
+}
+phoneInput.addEventListener('compositionstart',()=>{phoneComposing=true});
+phoneInput.addEventListener('compositionend',()=>{phoneComposing=false;syncPhoneText()});
+phoneInput.addEventListener('input',syncPhoneText);
+phoneInput.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault();sendPhoneKey('enter');phoneInput.value='';previousPhoneText=''}
+  else if(e.key==='Tab'){e.preventDefault();sendPhoneKey('tab');phoneInput.value='';previousPhoneText=''}
+});
+document.querySelectorAll('#modifierKeys [data-mod]').forEach(b=>{
+  b.addEventListener('pointerdown',e=>e.preventDefault());
+  b.onclick=()=>{const name=b.dataset.mod;modifierState[name]=!modifierState[name];
+    b.classList.toggle('on',modifierState[name]);b.setAttribute('aria-pressed',String(modifierState[name]));phoneInput.focus({preventScroll:true});};
+});
+document.querySelectorAll('.keyboard-view [data-key]').forEach(b=>{
+  b.addEventListener('pointerdown',e=>e.preventDefault());
+  b.onclick=()=>{const key=b.dataset.key;sendPhoneKey(key);
+    if(key==='enter'||key==='tab'){phoneInput.value='';previousPhoneText=''}
+    phoneInput.focus({preventScroll:true});};
+});
 const heldButtons=new Set();
 let holdHeartbeat=0;
 function holdMouseButton(button,down){
@@ -883,14 +998,17 @@ def make_handler(token, bridge, page):
                 self._send(200, ICON_PNG, "image/png")
             else:
                 self._send(404, "")
-
         def do_POST(self):
             rest = self._rest()
             if rest is None:
                 return
             try:
-                n = min(int(self.headers.get("Content-Length", 0)), 1024)
-                data = json.loads(self.rfile.read(n) or b"{}")
+                length = int(self.headers.get("Content-Length", 0))
+                limit = 8192 if rest in ("keyboard/text", "keyboard/key") else 1024
+                if length < 0 or length > limit:
+                    self._send(413, '{"ok":false}')
+                    return
+                data = json.loads(self.rfile.read(length) or b"{}")
                 sec = int(data.get("seconds", 0))
                 act = str(data.get("action", "shutdown"))
             except Exception:
@@ -938,6 +1056,21 @@ def make_handler(token, bridge, page):
                     return
                 if delta:
                     bridge.mouse_scroll.emit(delta)
+            elif rest == "keyboard/text" and IS_WIN:
+                text_value = data.get("text", "")
+                mods = [data.get(k, False) for k in ("ctrl", "alt", "shift", "win")]
+                if not isinstance(text_value, str) or not text_value or len(text_value) > 512 or any(type(v) is not bool for v in mods):
+                    self._send(400, '{"ok":false}')
+                    return
+                bridge.keyboard_text.emit(text_value, *mods)
+            elif rest == "keyboard/key" and IS_WIN:
+                key = str(data.get("key", "")).lower()
+                repeat = data.get("repeat", 1)
+                mods = [data.get(k, False) for k in ("ctrl", "alt", "shift", "win")]
+                if key not in KEYBOARD_KEYS or type(repeat) is not int or not 1 <= repeat <= 30 or any(type(v) is not bool for v in mods):
+                    self._send(400, '{"ok":false}')
+                    return
+                bridge.keyboard_key.emit(key, repeat, *mods)
             else:
                 self._send(400, '{"ok":false}')
                 return
@@ -1440,6 +1573,47 @@ class SettingsDialog(QDialog):
             pass
 
 
+# ---------------------------------------------------------------- Windows klavye girdisi
+class _MOUSEINPUT(ctypes.Structure):
+    _fields_ = [("dx", ctypes.c_int32), ("dy", ctypes.c_int32), ("mouseData", ctypes.c_uint32),
+                ("dwFlags", ctypes.c_uint32), ("time", ctypes.c_uint32), ("dwExtraInfo", ctypes.c_size_t)]
+
+class _KEYBDINPUT(ctypes.Structure):
+    _fields_ = [("wVk", ctypes.c_ushort), ("wScan", ctypes.c_ushort), ("dwFlags", ctypes.c_uint32),
+                ("time", ctypes.c_uint32), ("dwExtraInfo", ctypes.c_size_t)]
+
+class _HARDWAREINPUT(ctypes.Structure):
+    _fields_ = [("uMsg", ctypes.c_uint32), ("wParamL", ctypes.c_ushort), ("wParamH", ctypes.c_ushort)]
+
+class _INPUTUNION(ctypes.Union):
+    _fields_ = [("mi", _MOUSEINPUT), ("ki", _KEYBDINPUT), ("hi", _HARDWAREINPUT)]
+
+class _INPUT(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_uint32), ("u", _INPUTUNION)]
+
+
+def send_windows_keyboard_events(events):
+    """SendInput olayları: (virtual_key, scan_code, flags). Unicode metin UTF-16 olarak gönderilir."""
+    if not IS_WIN or not events:
+        return False
+    try:
+        batch = (_INPUT * len(events))()
+        for i, (vk, scan, flags) in enumerate(events):
+            batch[i].type = 1  # INPUT_KEYBOARD
+            batch[i].u.ki.wVk = vk
+            batch[i].u.ki.wScan = scan
+            batch[i].u.ki.dwFlags = flags
+            batch[i].u.ki.time = 0
+            batch[i].u.ki.dwExtraInfo = 0
+        send_input = ctypes.windll.user32.SendInput
+        send_input.argtypes = (ctypes.c_uint, ctypes.POINTER(_INPUT), ctypes.c_int)
+        send_input.restype = ctypes.c_uint
+        sent = send_input(len(events), batch, ctypes.sizeof(_INPUT))
+        return sent == len(events)
+    except Exception:
+        return False
+
+
 # ---------------------------------------------------------------- ana pencere
 class Main(QWidget):
     def __init__(self):
@@ -1811,6 +1985,70 @@ class Main(QWidget):
         except Exception:
             pass
 
+    @staticmethod
+    def _keyboard_chord(vk, ctrl=False, alt=False, shift=False, win=False):
+        modifiers = [(0x11, ctrl), (0x12, alt), (0x10, shift), (0x5B, win)]
+        events = []
+        active = [key for key, enabled in modifiers if enabled]
+        events.extend((key, 0, 0) for key in active)
+        events.extend(((vk, 0, 0), (vk, 0, 0x0002)))  # key down, key up
+        events.extend((key, 0, 0x0002) for key in reversed(active))
+        return events
+
+    def keyboard_text(self, text, ctrl=False, alt=False, shift=False, win=False):
+        if not IS_WIN or not text:            return
+        events = []
+        unicode_mode = not (ctrl or alt or shift or win)
+        user32 = ctypes.windll.user32
+        try:
+            vk_scan = user32.VkKeyScanW
+            vk_scan.argtypes = [ctypes.c_wchar]
+            vk_scan.restype = ctypes.c_short
+        except Exception:
+            vk_scan = None
+        for char in text[:512]:
+            if unicode_mode:
+                encoded = char.encode("utf-16-le", errors="surrogatepass")
+                for i in range(0, len(encoded), 2):
+                    unit = int.from_bytes(encoded[i:i + 2], "little")
+                    events.extend(((0, unit, 0x0004), (0, unit, 0x0006)))  # KEYEVENTF_UNICODE down/up
+                continue
+            try:
+                if ord(char) > 0xFFFF:
+                    scan = -1
+                else:
+                    scan = int(vk_scan(char)) if vk_scan is not None else -1
+            except Exception:
+                scan = -1
+            if scan == -1:
+                encoded = char.encode("utf-16-le", errors="surrogatepass")
+                for i in range(0, len(encoded), 2):
+                    unit = int.from_bytes(encoded[i:i + 2], "little")
+                    events.extend(((0, unit, 0x0004), (0, unit, 0x0006)))
+                continue
+            vk, state = scan & 0xFF, (scan >> 8) & 0xFF
+            events.extend(self._keyboard_chord(vk, ctrl or bool(state & 0x02),
+                                               alt or bool(state & 0x04), shift or bool(state & 0x01), win))
+        send_windows_keyboard_events(events)
+
+    def keyboard_key(self, key, repeat=1, ctrl=False, alt=False, shift=False, win=False):
+        if not IS_WIN:
+            return
+        key_map = {
+            "backspace": 0x08, "tab": 0x09, "enter": 0x0D, "escape": 0x1B, "space": 0x20,
+            "pageup": 0x21, "pagedown": 0x22, "end": 0x23, "home": 0x24,
+            "left": 0x25, "up": 0x26, "right": 0x27, "down": 0x28,
+            "insert": 0x2D, "delete": 0x2E,
+        }
+        key_map.update({f"f{i}": 0x70 + i - 1 for i in range(1, 13)})
+        vk = key_map.get(key)
+        if vk is None:
+            return
+        events = []
+        for _ in range(max(1, min(30, int(repeat)))):
+            events.extend(self._keyboard_chord(vk, ctrl, alt, shift, win))
+        send_windows_keyboard_events(events)
+
     def on_update(self, ver, url):
         self._upd_url = url
         self._upd_action.setText(t("upd_avail", v=ver))
@@ -2115,6 +2353,8 @@ def main():
         bridge.mouse_click.connect(w.mouse_click)
         bridge.mouse_button.connect(w.mouse_button)
         bridge.mouse_scroll.connect(w.mouse_scroll)
+        bridge.keyboard_text.connect(w.keyboard_text)
+        bridge.keyboard_key.connect(w.keyboard_key)
         bridge.update_found.connect(w.on_update)
     except Exception:
         pass
