@@ -738,7 +738,7 @@ scrollPad.addEventListener('pointerdown',e=>{
 });
 scrollPad.addEventListener('pointermove',e=>{
   if(e.pointerId!==scrollPointer)return;
-  scrollCarry+=(scrollLastY-e.clientY)*2.2;scrollLastY=e.clientY;
+  scrollCarry+=(e.clientY-scrollLastY)*2.2;scrollLastY=e.clientY;
   const notches=Math.trunc(scrollCarry/100);
   if(notches){scrollCarry-=notches*100;postMouse('mouse/scroll',{delta:notches*120})}
   e.preventDefault();
