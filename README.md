@@ -8,7 +8,8 @@ Zzzapp is a lightweight Windows utility for scheduling power actions with a simp
 - Windows actions: shut down, sleep, hibernate, restart, lock, and sign out.
 - Optional gradual volume reduction before the scheduled action.
 - Optional screen-off timer.
-- Optional phone control through a QR code: check the timer, add 15 minutes, cancel it, wake the screen, or turn the screen off.
+- Compact second page with one-tap timer presets and +5 / +15 / +30 minute extensions.
+- Phone control through a QR code: manage the timer, wake or turn off the screen, and use the phone as a touchpad with left/right click and a dedicated vertical scroll strip.
 - System-tray controls and optional launch with Windows.
 - Interface languages: Turkish, English, Dutch, and French.
 - Optional update check through the public `latest.json` manifest.
@@ -62,7 +63,8 @@ Zzzapp, Windows bilgisayarınızı geri sayım veya belirli bir saate göre kapa
 - Bilgisayarı kapatma, uyku, hazırda bekletme, yeniden başlatma, kilitleme ve oturumu kapatma.
 - Zamanlanan işlemden önce isteğe bağlı kademeli ses kısma.
 - İsteğe bağlı ekran kapatma zamanlayıcısı.
-- QR koduyla telefondan kontrol: zamanlayıcı durumunu görme, 15 dakika ekleme, iptal etme, ekranı uyandırma veya kapatma.
+- Aynı boyutta ikinci sayfada hızlı süre seçimi ve çalışan zamanlayıcıya +5 / +15 / +30 dakika ekleme.
+- QR koduyla telefondan kontrol: zamanlayıcıyı yönetme, ekranı uyandırma/kapatma ve telefonu sol/sağ tıklama ile dikey kaydırma alanına sahip touchpad olarak kullanma.
 - Sistem tepsisi kontrolleri ve isteğe bağlı Windows başlangıcı.
 - Türkçe, İngilizce, Hollandaca ve Fransızca arayüz.
 
