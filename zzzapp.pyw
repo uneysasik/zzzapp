@@ -1656,7 +1656,7 @@ class Main(QWidget):
         if not IS_WIN or (not dx and not dy):
             return
         try:
-            ctypes.windll.user32.mouse_event(0x0001, dx & 0xFFFFFFFF, dy & 0xFFFFFFFF, 0, 0)
+            ctypes.windll.user32.mouse_event(0x0001, dx, dy, 0, 0)
         except Exception:
             pass
 
@@ -1676,7 +1676,7 @@ class Main(QWidget):
         if not IS_WIN or not delta:
             return
         try:
-            ctypes.windll.user32.mouse_event(0x0800, 0, 0, delta & 0xFFFFFFFF, 0)
+            ctypes.windll.user32.mouse_event(0x0800, 0, 0, delta, 0)
         except Exception:
             pass
 
