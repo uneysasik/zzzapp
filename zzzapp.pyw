@@ -163,28 +163,28 @@ STR["fr"] = {
 # Yeni 1.2 arayüz metinleri
 STR["en"].update({
     "tab_timer": "Timer", "tab_touch": "Touchpad",
-    "pad_hint": "Move pointer · Tap click · Double-tap open · Double-tap hold to drag",
+    "pad_hint": "Move · Tap: click · Double-tap: open · Hold and drag: select/move",
     "pad_surface": "Touch area", "scroll_hint": "Scroll",
     "mouse_left": "Left click", "mouse_right": "Right click",
     "quick_set": "QUICK TIMER", "quick_add": "ADD TIME",
 })
 STR["tr"].update({
     "tab_timer": "Zamanlayıcı", "tab_touch": "Touchpad",
-    "pad_hint": "Hareket: işaretçi · Dokun: tık · Çift dokun: aç · Çift dokunup sürükle: taşı",
+    "pad_hint": "Hareket: işaretçi · Dokun: tık · Çift dokun: aç · Basılı tutup sürükle: seç/taşı",
     "pad_surface": "Dokunmatik alan", "scroll_hint": "Kaydır",
     "mouse_left": "Sol tık", "mouse_right": "Sağ tık",
     "quick_set": "HIZLI SÜRELER", "quick_add": "SÜRE EKLE",
 })
 STR["nl"].update({
     "tab_timer": "Timer", "tab_touch": "Touchpad",
-    "pad_hint": "Beweeg aanwijzer · Tik: klik · Dubbeltik: openen · Dubbeltik en sleep: verplaatsen",
+    "pad_hint": "Beweeg aanwijzer · Tik: klik · Dubbeltik: openen · Houd vast en sleep: selecteren/verplaatsen",
     "pad_surface": "Aanraakvlak", "scroll_hint": "Scrollen",
     "mouse_left": "Linkermuisknop", "mouse_right": "Rechtermuisknop",
     "quick_set": "SNELLE TIMER", "quick_add": "TIJD TOEVOEGEN",
 })
 STR["fr"].update({
     "tab_timer": "Minuteur", "tab_touch": "Pavé tactile",
-    "pad_hint": "Déplacer · Toucher : cliquer · Double toucher : ouvrir · Maintenir et glisser : déplacer",
+    "pad_hint": "Déplacer · Toucher : cliquer · Double toucher : ouvrir · Maintenir puis glisser : sélectionner/déplacer",
     "pad_surface": "Zone tactile", "scroll_hint": "Défilement",
     "mouse_left": "Clic gauche", "mouse_right": "Clic droit",
     "quick_set": "MINUTEUR RAPIDE", "quick_add": "AJOUTER DU TEMPS",
@@ -706,9 +706,6 @@ async function send(path,body){
   try{await fetch(path,{method:'POST',body:JSON.stringify(body||{})})}catch(e){}
   setTimeout(poll,350);
 }
-function postMouse(path,body){
-  fetch(path,{method:'POST',body:JSON.stringify(body||{})}).catch(()=>{});
-}
 $('#tabTimer').onclick=()=>{touchMode=false;$('#tabTimer').classList.add('on');$('#tabTouch').classList.remove('on');render()};
 $('#tabTouch').onclick=()=>{touchMode=true;$('#tabTouch').classList.add('on');$('#tabTimer').classList.remove('on');render()};
 
@@ -750,7 +747,13 @@ mousePad.addEventListener('pointerdown',e=>{
   const nearLast=lastTapPos&&Math.hypot(e.clientX-lastTapPos.x,e.clientY-lastTapPos.y)<34;
   const dragArmed=!!(lastTapAt&&now-lastTapAt<doubleTapWindow&&nearLast);
   padPointer=e.pointerId;
-  padGesture={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,dragArmed,dragging:false};
+  padGesture={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,dragArmed,dragging:false,longPressTimer:0};
+  if(!dragArmed){
+    const gesture=padGesture;
+    gesture.longPressTimer=setTimeout(()=>{
+      if(padPointer===e.pointerId&&padGesture===gesture&&!gesture.dragging)gesture.dragArmed=true;
+    },420);
+  }
   mousePad.setPointerCapture(e.pointerId);mousePad.classList.add('active');
   e.preventDefault();
 });
@@ -767,6 +770,7 @@ mousePad.addEventListener('pointermove',e=>{
 function endPadPointer(e){
   if(e.pointerId!==padPointer||!padGesture)return;
   const g=padGesture;
+  if(g.longPressTimer)clearTimeout(g.longPressTimer);
   if(moveTimer){clearTimeout(moveTimer);flushMouseMove()}
   if(g.dragging){
     if(g.dragArmed)holdMouseButton('left',false);
@@ -779,8 +783,12 @@ function endPadPointer(e){
 }
 mousePad.addEventListener('pointerup',endPadPointer);
 mousePad.addEventListener('pointercancel',e=>{
-  if(e.pointerId===padPointer&&padGesture?.dragging&&padGesture.dragArmed)holdMouseButton('left',false);
-  if(e.pointerId===padPointer){padPointer=null;padGesture=null;mousePad.classList.remove('active')}
+  if(e.pointerId===padPointer&&padGesture){
+    if(padGesture.longPressTimer)clearTimeout(padGesture.longPressTimer);
+    if(moveTimer){clearTimeout(moveTimer);flushMouseMove()}
+    if(padGesture.dragging&&padGesture.dragArmed)holdMouseButton('left',false);
+    padPointer=null;padGesture=null;mousePad.classList.remove('active');
+  }
 });
 
 // The slim strip is part of the touch surface but handles vertical scrolling independently.
