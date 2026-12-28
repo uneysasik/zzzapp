@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/v1.2-compact-touchpad
+      - feature/v1.3-phone-keyboard
   pull_request:
     branches:
       - main
