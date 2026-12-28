@@ -35,7 +35,7 @@ from PySide6.QtGui import (QDesktopServices, QPainter, QColor, QFont, QPen, QLin
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (QApplication, QWidget, QDialog, QHBoxLayout, QVBoxLayout,
                                QFormLayout, QLabel, QPushButton, QComboBox, QSpinBox, QCheckBox,
-                               QSystemTrayIcon, QMenu, QStackedWidget)
+                               QSystemTrayIcon, QMenu, QStackedWidget, QGridLayout)
 
 try:
     from PySide6.QtMultimedia import QSoundEffect
