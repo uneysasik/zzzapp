@@ -13,4 +13,4 @@
 The phone interface can now both control the mouse and send keyboard input to the active Windows window. It uses the app's tokenized local HTTP connection, which is not encrypted. Use only a trusted private network, scan the QR code only with a trusted phone, and do not share the QR URL.
 
 ## Build and verification
-The Windows installer is built on Windows with Python 3.10+ and Inno Setup 6 by running `build_windows.bat`. GitHub Actions checks Python compilation and the embedded phone-page JavaScript syntax. The v1.3 Windows package has been built and the phone keyboard behavior has been tested successfully. The public release is ready for the matching installer to be uploaded through the UNYS Software Hub.
+The Windows installer is built on Windows with Python 3.10+ and Inno Setup 6 by running `build_windows.bat`. GitHub Actions checks Python compilation and the embedded phone-page JavaScript syntax. The v1.3 Windows package has been built and the phone keyboard behavior has been tested successfully. Zzzapp 1.3 is now published through the UNYS Software Hub. The public update manifest points to the Hub's tracked download endpoint.
