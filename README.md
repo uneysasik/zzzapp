@@ -16,7 +16,7 @@ Zzzapp is a lightweight Windows utility for scheduling power actions with a simp
 
 ## Download
 
-Download **Zzzapp-Setup.exe** from [GitHub Releases](https://github.com/uneysasik/zzzapp/releases/latest).
+Download the current **Zzzapp-Setup.exe** installer from the [UNYS Software Hub](https://unys-software-hub.pages.dev/).
 
 ## Phone-control security
 
@@ -44,7 +44,7 @@ The app reads:
 
 `https://raw.githubusercontent.com/uneysasik/zzzapp/main/latest.json`
 
-When publishing an update, upload the new installer to GitHub Releases and update the manifest's version and URL fields.
+When publishing an update, upload the installer through the UNYS Software Hub admin panel, then update the manifest's version and URL fields. The manifest URL points to the Hub's tracked download endpoint.
 
 ## Links
 
@@ -71,7 +71,7 @@ Zzzapp, Windows bilgisayarınızı geri sayım veya belirli bir saate göre kapa
 
 ### İndirme
 
-**Zzzapp-Setup.exe** kurulum dosyasını [GitHub Releases](https://github.com/uneysasik/zzzapp/releases/latest) sayfasından indirebilirsiniz.
+Güncel **Zzzapp-Setup.exe** kurulum dosyasını [UNYS Software Hub](https://unys-software-hub.pages.dev/) üzerinden indirebilirsiniz.
 
 ### Telefon kontrolü güvenliği
 
@@ -87,4 +87,4 @@ Windows, Python 3.10+ ve Inno Setup 6 gereklidir. `build_windows.bat` dosyasın�
 
 ## Sürüm
 
-Geliştirme sürümü: 1.2 (henüz yayımlanmamıştır). Son kararlı yayın: 1.1.
+Güncel genel sürüm: 1.2 — UNYS Software Hub üzerinden yayımlanmıştır.
