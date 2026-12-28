@@ -190,6 +190,24 @@ STR["fr"].update({
     "quick_set": "MINUTEUR RAPIDE", "quick_add": "AJOUTER DU TEMPS",
 })
 
+# QR ile açılan sayfa artık fare kontrolü de sunar; bağlantının güvenlik uyarısını açıkça göster.
+STR["en"].update({
+    "qr_note": "Phone and PC must share a network. A hotspot works too. Add the page to your home screen.\nThe QR code grants mouse control. Use trusted private Wi-Fi only; the local connection is not encrypted.",
+    "touch_note": "Use only on a trusted private network.",
+})
+STR["tr"].update({
+    "qr_note": "Telefon ve bilgisayar aynı ağda olmalı; telefon hotspot'u da olur. Sayfayı ana ekrana ekleyebilirsin.\nQR kodu fare kontrolü de sağlar. Yalnızca güvendiğin özel ağda kullan; yerel bağlantı şifrelenmez.",
+    "touch_note": "Yalnızca güvendiğin özel ağda kullan.",
+})
+STR["nl"].update({
+    "qr_note": "Telefoon en pc moeten op hetzelfde netwerk zitten; een hotspot werkt ook. Voeg de pagina toe aan je startscherm.\nDe QR-code geeft ook muisbediening. Gebruik alleen vertrouwde privéwifi; de lokale verbinding is niet versleuteld.",
+    "touch_note": "Gebruik alleen op een vertrouwd privénetwerk.",
+})
+STR["fr"].update({
+    "qr_note": "Le téléphone et le PC doivent être sur le même réseau ; un point d’accès mobile convient aussi. Ajoutez la page à l’écran d’accueil.\nLe QR code permet aussi de contrôler la souris. Utilisez uniquement un réseau privé de confiance ; la connexion locale n’est pas chiffrée.",
+    "touch_note": "À utiliser uniquement sur un réseau privé de confiance.",
+})
+
 STR["en"]["coffee_tip"] = "Buy me a coffee"
 STR["tr"]["coffee_tip"] = "Bana bir kahve ısmarla"
 STR["nl"]["coffee_tip"] = "Trakteer me op een koffie"
@@ -593,7 +611,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   <div class="scrollpad" id="scrollPad"><span class="scrollglyph">↕</span><strong>{{scroll_hint}}</strong></div>
  </div>
  <div class="mousebuttons"><button class="btn" id="leftClick">{{mouse_left}}</button><button class="btn" id="rightClick">{{mouse_right}}</button></div>
- <div class="touch-note">{{pad_hint}}</div>
+ <div class="touch-note">{{touch_note}}</div>
 </div>
 <div id="status"></div>
 <script>
