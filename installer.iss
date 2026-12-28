@@ -1,6 +1,6 @@
 ; Zzzapp kurulum betigi (Inno Setup 6)
 #define AppName "Zzzapp"
-#define AppVersion "1.1"
+#define AppVersion "1.2"
 #define AppExe "Zzzapp.exe"
 
 [Setup]

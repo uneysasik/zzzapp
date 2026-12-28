@@ -1,0 +1,36 @@
+name: Validate Zzzapp source
+
+on:
+  push:
+    branches:
+      - main
+      - feature/v1.2-compact-touchpad
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Python source
+        run: python -m py_compile zzzapp.pyw
+      - name: Check embedded phone-page JavaScript
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          source = Path("zzzapp.pyw").read_text(encoding="utf-8")
+          page = re.search(r'PAGE = r"""(.*?)"""', source, re.S)
+          if not page:
+              raise SystemExit("PAGE template not found")
+          script = re.search(r'<script>(.*?)</script>', page.group(1), re.S)
+          if not script:
+              raise SystemExit("Phone-page script not found")
+          Path("phone-page.js").write_text(script.group(1), encoding="utf-8")
+          PY
+          node --check phone-page.js

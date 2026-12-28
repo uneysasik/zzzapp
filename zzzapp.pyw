@@ -35,7 +35,7 @@ from PySide6.QtGui import (QDesktopServices, QPainter, QColor, QFont, QPen, QLin
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (QApplication, QWidget, QDialog, QHBoxLayout, QVBoxLayout,
                                QFormLayout, QLabel, QPushButton, QComboBox, QSpinBox, QCheckBox,
-                               QSystemTrayIcon, QMenu)
+                               QSystemTrayIcon, QMenu, QStackedWidget, QGridLayout)
 
 try:
     from PySide6.QtMultimedia import QSoundEffect
@@ -43,7 +43,7 @@ except Exception:
     QSoundEffect = None
 
 APP = "Zzzapp"
-VERSION = "1.1"
+VERSION = "1.2"
 # Güncelleme denetimi için latest.json adresi (https). Boşsa özellik kapalı kalır.
 # Örnek: "https://raw.githubusercontent.com/KULLANICI/zzzapp/main/latest.json"
 UPDATE_URL = "https://raw.githubusercontent.com/uneysasik/zzzapp/main/latest.json"
@@ -158,6 +158,55 @@ STR["fr"] = {
     "wake_screen": "Allumer l’écran", "screen_off_now": "Éteindre l’écran",
     "upd_avail": "Mise à jour disponible : {v}", "set_updates": "Rechercher les mises à jour",
 }
+
+
+# Yeni 1.2 arayüz metinleri
+STR["en"].update({
+    "tab_timer": "Timer", "tab_touch": "Touchpad",
+    "pad_hint": "Move · Tap: click · Double-tap: open · Hold and drag: select/move",
+    "pad_surface": "Touch area", "scroll_hint": "Scroll",
+    "mouse_left": "Left click", "mouse_right": "Right click",
+    "quick_set": "QUICK TIMER", "quick_add": "ADD TIME",
+})
+STR["tr"].update({
+    "tab_timer": "Zamanlayıcı", "tab_touch": "Touchpad",
+    "pad_hint": "Hareket: işaretçi · Dokun: tık · Çift dokun: aç · Basılı tutup sürükle: seç/taşı",
+    "pad_surface": "Dokunmatik alan", "scroll_hint": "Kaydır",
+    "mouse_left": "Sol tık", "mouse_right": "Sağ tık",
+    "quick_set": "HIZLI SÜRELER", "quick_add": "SÜRE EKLE",
+})
+STR["nl"].update({
+    "tab_timer": "Timer", "tab_touch": "Touchpad",
+    "pad_hint": "Beweeg aanwijzer · Tik: klik · Dubbeltik: openen · Houd vast en sleep: selecteren/verplaatsen",
+    "pad_surface": "Aanraakvlak", "scroll_hint": "Scrollen",
+    "mouse_left": "Linkermuisknop", "mouse_right": "Rechtermuisknop",
+    "quick_set": "SNELLE TIMER", "quick_add": "TIJD TOEVOEGEN",
+})
+STR["fr"].update({
+    "tab_timer": "Minuteur", "tab_touch": "Pavé tactile",
+    "pad_hint": "Déplacer · Toucher : cliquer · Double toucher : ouvrir · Maintenir puis glisser : sélectionner/déplacer",
+    "pad_surface": "Zone tactile", "scroll_hint": "Défilement",
+    "mouse_left": "Clic gauche", "mouse_right": "Clic droit",
+    "quick_set": "MINUTEUR RAPIDE", "quick_add": "AJOUTER DU TEMPS",
+})
+
+# QR ile açılan sayfa artık fare kontrolü de sunar; bağlantının güvenlik uyarısını açıkça göster.
+STR["en"].update({
+    "qr_note": "Phone and PC must share a network. A hotspot works too. Add the page to your home screen.\nThe QR code grants mouse control. Use trusted private Wi-Fi only; the local connection is not encrypted.",
+    "touch_note": "Use only on a trusted private network.",
+})
+STR["tr"].update({
+    "qr_note": "Telefon ve bilgisayar aynı ağda olmalı; telefon hotspot'u da olur. Sayfayı ana ekrana ekleyebilirsin.\nQR kodu fare kontrolü de sağlar. Yalnızca güvendiğin özel ağda kullan; yerel bağlantı şifrelenmez.",
+    "touch_note": "Yalnızca güvendiğin özel ağda kullan.",
+})
+STR["nl"].update({
+    "qr_note": "Telefoon en pc moeten op hetzelfde netwerk zitten; een hotspot werkt ook. Voeg de pagina toe aan je startscherm.\nDe QR-code geeft ook muisbediening. Gebruik alleen vertrouwde privéwifi; de lokale verbinding is niet versleuteld.",
+    "touch_note": "Gebruik alleen op een vertrouwd privénetwerk.",
+})
+STR["fr"].update({
+    "qr_note": "Le téléphone et le PC doivent être sur le même réseau ; un point d’accès mobile convient aussi. Ajoutez la page à l’écran d’accueil.\nLe QR code permet aussi de contrôler la souris. Utilisez uniquement un réseau privé de confiance ; la connexion locale n’est pas chiffrée.",
+    "touch_note": "À utiliser uniquement sur un réseau privé de confiance.",
+})
 
 STR["en"]["coffee_tip"] = "Buy me a coffee"
 STR["tr"]["coffee_tip"] = "Bana bir kahve ısmarla"
@@ -442,6 +491,10 @@ class Bridge(QObject):
     wake_req = Signal()
     screenoff_req = Signal()
     update_found = Signal(str, str)
+    mouse_move = Signal(int, int)
+    mouse_click = Signal(str)
+    mouse_button = Signal(str, bool)
+    mouse_scroll = Signal(int)
 
 
 class Shared:
@@ -478,7 +531,7 @@ PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%;background:var(--bg);color:var(--amber);
  font-family:Consolas,"SF Mono",Menlo,monospace;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
-body{display:flex;align-items:center;justify-content:center;min-height:100vh;
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:14px;
  padding:calc(14px + env(safe-area-inset-top)) 16px calc(34px + env(safe-area-inset-bottom))}
 .view{display:flex;flex-direction:column;align-items:center;gap:18px;width:100%}
 .hidden{display:none!important}
@@ -510,8 +563,34 @@ body{display:flex;align-items:center;justify-content:center;min-height:100vh;
 .row{display:flex;gap:14px}
 .btn.sm{font-size:13px;padding:7px 14px;opacity:.85}.tools{gap:10px}
 .stop{border-color:#ff5c5caa;color:#ff7a7a}
+.navtabs{margin:0 auto 2px;flex-shrink:0}
+.touch-view{width:min(100%,440px);gap:14px}
+.padwrap{display:flex;align-items:stretch;width:100%;height:min(52vh,400px);min-height:230px;touch-action:none}
+.pad{position:relative;display:flex;align-items:center;justify-content:center;flex:1;min-width:0;
+ padding:0 40px 0 12px;border:1px solid var(--line);border-radius:18px;
+ background:linear-gradient(145deg,#191e25,#11151b);color:#9b7a44;
+ touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+.pad::after{content:"";position:absolute;inset:7px;border:1px solid #ffb43c18;border-radius:12px;pointer-events:none}
+.pad strong{font-size:14px;font-weight:600;letter-spacing:.4px}
+.pad small{font-size:11px;opacity:.65}
+.pad.active{border-color:var(--amber);background:#ffb43c12}
+.scroll-strip{position:absolute;z-index:2;right:9px;top:10px;bottom:10px;width:23px;
+ display:flex;align-items:center;justify-content:center;border-left:1px solid #ffb43c55;
+ border-radius:0 9px 9px 0;background:linear-gradient(90deg,#ffb43c0a,#ffb43c20);
+ color:#d99a37;touch-action:none;user-select:none;-webkit-user-select:none}
+.scroll-strip::before{content:"";position:absolute;left:5px;top:10px;bottom:10px;width:2px;
+ border-radius:2px;background:#ffb43c55}
+.scroll-strip span{font-size:17px;writing-mode:vertical-rl;letter-spacing:1px;opacity:.9}
+.scroll-strip.active{background:#ffb43c35;border-left-color:#ffd27b}
+.mousebuttons{display:flex;gap:12px;width:100%}
+.mousebuttons .btn{flex:1;touch-action:none}
+.touch-note{font-size:11px;opacity:.58;text-align:center;line-height:1.45}
+.mousebuttons{display:flex;gap:12px;width:100%}
+.mousebuttons .btn{flex:1}
+.touch-note{font-size:11px;opacity:.58;text-align:center;line-height:1.45}
 #status{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:14px;opacity:.7}
 </style></head><body>
+<div class="tabs navtabs"><button class="tab on" id="tabTimer">{{tab_timer}}</button><button class="tab" id="tabTouch">{{tab_touch}}</button></div>
 <div id="setup" class="view">
  <div class="tabs"><button class="tab on" id="tdur">{{mode_dur}}</button><button class="tab" id="tclk">{{mode_clk}}</button></div>
  <div class="drums">
@@ -535,6 +614,16 @@ body{display:flex;align-items:center;justify-content:center;min-height:100vh;
  <div id="act"></div><div id="big">00:00:00</div><div id="eta"></div>
  <div class="row"><button class="btn" id="plus">{{m_plus}}</button><button class="btn stop" id="cancel">{{m_cancel}}</button></div>
  <div class="row tools"><button class="btn sm wake">{{wake_screen}}</button><button class="btn sm soff">{{screen_off_now}}</button></div>
+</div>
+<div id="touch" class="view touch-view hidden">
+ <div class="padwrap">
+  <div class="pad" id="mousePad">
+   <div><strong>{{pad_surface}}</strong><br><small>{{pad_hint}}</small></div>
+   <div class="scroll-strip" id="scrollPad" aria-label="{{scroll_hint}}" title="{{scroll_hint}}"><span>↕</span></div>
+  </div>
+ </div>
+ <div class="mousebuttons"><button class="btn" id="leftClick">{{mouse_left}}</button><button class="btn" id="rightClick">{{mouse_right}}</button></div>
+ <div class="touch-note">{{touch_note}}</div>
 </div>
 <div id="status"></div>
 <script>
@@ -590,7 +679,7 @@ document.querySelectorAll('.chip[data-m]').forEach(b=>b.onclick=()=>setDur(parse
 document.querySelectorAll('#acts .chip').forEach(b=>b.onclick=()=>{action=b.dataset.a;store('act',action);markAct()});
 $('#tdur').onclick=()=>setMode('dur');$('#tclk').onclick=()=>setMode('clk');
 
-let running=false,endLocal=0,online=true,curAct='shutdown';
+let running=false,endLocal=0,online=true,curAct='shutdown',touchMode=false;
 const fmt=s=>pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60);
 async function poll(){
   try{const r=await fetch('state',{cache:'no-store'});const s=await r.json();
@@ -599,8 +688,9 @@ async function poll(){
   render();
 }
 function render(){
-  $('#setup').classList.toggle('hidden',running);
-  $('#run').classList.toggle('hidden',!running);
+  $('#setup').classList.toggle('hidden',touchMode||running);
+  $('#run').classList.toggle('hidden',touchMode||!running);
+  $('#touch').classList.toggle('hidden',!touchMode);
   let msg='';
   const rem=Math.max(0,Math.ceil((endLocal-Date.now())/1000));
   if(running){
@@ -616,6 +706,126 @@ async function send(path,body){
   try{await fetch(path,{method:'POST',body:JSON.stringify(body||{})})}catch(e){}
   setTimeout(poll,350);
 }
+$('#tabTimer').onclick=()=>{touchMode=false;$('#tabTimer').classList.add('on');$('#tabTouch').classList.remove('on');render()};
+$('#tabTouch').onclick=()=>{touchMode=true;$('#tabTouch').classList.add('on');$('#tabTimer').classList.remove('on');render()};
+
+// Touchpad commands are serialized so button release never overtakes pointer movement.
+const mousePad=$('#mousePad'),scrollPad=$('#scrollPad'),leftClick=$('#leftClick');
+let mouseQueue=Promise.resolve();
+function postMouse(path,body){
+  mouseQueue=mouseQueue.then(()=>fetch(path,{method:'POST',body:JSON.stringify(body||{})})).catch(()=>{});
+  return mouseQueue;
+}
+const heldButtons=new Set();
+let holdHeartbeat=0;
+function holdMouseButton(button,down){
+  if(down)heldButtons.add(button);else heldButtons.delete(button);
+  postMouse('mouse/button',{button,down});
+  if(heldButtons.size&&!holdHeartbeat){
+    holdHeartbeat=setInterval(()=>heldButtons.forEach(b=>postMouse('mouse/button',{button:b,down:true})),2000);
+  }else if(!heldButtons.size&&holdHeartbeat){
+    clearInterval(holdHeartbeat);holdHeartbeat=0;
+  }
+}
+let padPointer=null,padGesture=null,scrollPointer=null,scrollLastY=0;
+let moveDX=0,moveDY=0,moveTimer=0,scrollCarry=0;
+let lastTapAt=0,lastTapPos=null;
+const dragThreshold=8,doubleTapWindow=360;
+function flushMouseMove(){
+  const dx=Math.max(-700,Math.min(700,Math.round(moveDX)));
+  const dy=Math.max(-700,Math.min(700,Math.round(moveDY)));
+  moveDX=0;moveDY=0;moveTimer=0;
+  if(dx||dy)postMouse('mouse/move',{dx,dy});
+}
+function queueMouseMove(dx,dy){
+  moveDX+=dx*1.65;moveDY+=dy*1.65;
+  if(!moveTimer)moveTimer=setTimeout(flushMouseMove,18);
+}
+mousePad.addEventListener('pointerdown',e=>{
+  if(e.target.closest('#scrollPad')||padPointer!==null)return;
+  const now=Date.now();
+  const nearLast=lastTapPos&&Math.hypot(e.clientX-lastTapPos.x,e.clientY-lastTapPos.y)<34;
+  const dragArmed=!!(lastTapAt&&now-lastTapAt<doubleTapWindow&&nearLast);
+  padPointer=e.pointerId;
+  padGesture={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,dragArmed,dragging:false,longPressTimer:0};
+  if(!dragArmed){
+    const gesture=padGesture;
+    gesture.longPressTimer=setTimeout(()=>{
+      if(padPointer===e.pointerId&&padGesture===gesture&&!gesture.dragging)gesture.dragArmed=true;
+    },420);
+  }
+  mousePad.setPointerCapture(e.pointerId);mousePad.classList.add('active');
+  e.preventDefault();
+});
+mousePad.addEventListener('pointermove',e=>{
+  if(e.pointerId!==padPointer||!padGesture)return;
+  const g=padGesture,dx=e.clientX-g.lastX,dy=e.clientY-g.lastY;
+  if(!g.dragging&&Math.hypot(e.clientX-g.x,e.clientY-g.y)>=dragThreshold){
+    g.dragging=true;
+    if(g.dragArmed)holdMouseButton('left',true);
+  }
+  if(g.dragging)queueMouseMove(dx,dy);
+  g.lastX=e.clientX;g.lastY=e.clientY;e.preventDefault();
+});
+function endPadPointer(e){
+  if(e.pointerId!==padPointer||!padGesture)return;
+  const g=padGesture;
+  if(g.longPressTimer)clearTimeout(g.longPressTimer);
+  if(moveTimer){clearTimeout(moveTimer);flushMouseMove()}
+  if(g.dragging){
+    if(g.dragArmed)holdMouseButton('left',false);
+    lastTapAt=0;lastTapPos=null;
+  }else{
+    postMouse('mouse/click',{button:'left'});
+    lastTapAt=Date.now();lastTapPos={x:e.clientX,y:e.clientY};
+  }
+  padPointer=null;padGesture=null;mousePad.classList.remove('active');
+}
+mousePad.addEventListener('pointerup',endPadPointer);
+mousePad.addEventListener('pointercancel',e=>{
+  if(e.pointerId===padPointer&&padGesture){
+    if(padGesture.longPressTimer)clearTimeout(padGesture.longPressTimer);
+    if(moveTimer){clearTimeout(moveTimer);flushMouseMove()}
+    if(padGesture.dragging&&padGesture.dragArmed)holdMouseButton('left',false);
+    padPointer=null;padGesture=null;mousePad.classList.remove('active');
+  }
+});
+
+// The slim strip is part of the touch surface but handles vertical scrolling independently.
+scrollPad.addEventListener('pointerdown',e=>{
+  if(scrollPointer!==null)return;
+  scrollPointer=e.pointerId;scrollLastY=e.clientY;scrollCarry=0;
+  scrollPad.setPointerCapture(e.pointerId);scrollPad.classList.add('active');
+  e.stopPropagation();e.preventDefault();
+});
+scrollPad.addEventListener('pointermove',e=>{
+  if(e.pointerId!==scrollPointer)return;
+  scrollCarry+=(e.clientY-scrollLastY)*2.2;scrollLastY=e.clientY;
+  const notches=Math.trunc(scrollCarry/55);
+  if(notches){scrollCarry-=notches*55;postMouse('mouse/scroll',{delta:notches*120})}
+  e.stopPropagation();e.preventDefault();
+});
+function endScrollPointer(e){
+  if(e.pointerId===scrollPointer){scrollPointer=null;scrollPad.classList.remove('active')}
+}
+scrollPad.addEventListener('pointerup',endScrollPointer);
+scrollPad.addEventListener('pointercancel',endScrollPointer);
+
+// Hold the left button and move another finger on the touch surface to drag desktop items.
+let leftPointer=null;
+leftClick.addEventListener('pointerdown',e=>{
+  if(leftPointer!==null)return;
+  leftPointer=e.pointerId;leftClick.setPointerCapture(e.pointerId);
+  holdMouseButton('left',true);e.preventDefault();
+});
+function releaseLeft(e){
+  if(e.pointerId!==leftPointer)return;
+  leftPointer=null;holdMouseButton('left',false);e.preventDefault();
+}
+leftClick.addEventListener('pointerup',releaseLeft);
+leftClick.addEventListener('pointercancel',releaseLeft);
+$('#rightClick').onclick=()=>postMouse('mouse/click',{button:'right'});
+
 $('#go').onclick=()=>{const s=seconds();if(s<=0)return;if(mode==='dur')store('dur',s);send('start',{seconds:s,action:action})};
 $('#plus').onclick=()=>send('extend',{seconds:900});
 $('#cancel').onclick=()=>send('cancel');
@@ -698,6 +908,36 @@ def make_handler(token, bridge, page):
                 bridge.wake_req.emit()
             elif rest == "screenoff":
                 bridge.screenoff_req.emit()
+            elif rest == "mouse/move" and IS_WIN:
+                try:
+                    dx = max(-700, min(700, int(data.get("dx", 0))))
+                    dy = max(-700, min(700, int(data.get("dy", 0))))
+                except (TypeError, ValueError):
+                    self._send(400, '{"ok":false}')
+                    return
+                if dx or dy:
+                    bridge.mouse_move.emit(dx, dy)
+            elif rest == "mouse/click" and IS_WIN:
+                button = str(data.get("button", ""))
+                if button not in ("left", "right"):
+                    self._send(400, '{"ok":false}')
+                    return
+                bridge.mouse_click.emit(button)
+            elif rest == "mouse/button" and IS_WIN:
+                button = str(data.get("button", ""))
+                down = data.get("down")
+                if button not in ("left", "right") or not isinstance(down, bool):
+                    self._send(400, '{"ok":false}')
+                    return
+                bridge.mouse_button.emit(button, down)
+            elif rest == "mouse/scroll" and IS_WIN:
+                try:
+                    delta = max(-1200, min(1200, int(data.get("delta", 0))))
+                except (TypeError, ValueError):
+                    self._send(400, '{"ok":false}')
+                    return
+                if delta:
+                    bridge.mouse_scroll.emit(delta)
             else:
                 self._send(400, '{"ok":false}')
                 return
@@ -1026,6 +1266,12 @@ class IconButton(QWidget):
                 p.drawLine(QPointF(cx + math.cos(a) * (r1 + 1.5), cy + math.sin(a) * (r1 + 1.5)),
                            QPointF(cx + math.cos(a) * r2, cy + math.sin(a) * r2))
             return
+        if self.mode in ("next", "prev"):
+            p.setPen(QPen(small, 2, Qt.SolidLine, Qt.RoundCap, Qt.MiterJoin))
+            direction = 1 if self.mode == "next" else -1
+            p.drawLine(QPointF(cx - 3 * direction, cy - 5), QPointF(cx + 2 * direction, cy))
+            p.drawLine(QPointF(cx + 2 * direction, cy), QPointF(cx - 3 * direction, cy + 5))
+            return
         col = QColor("#3ddc84") if self.mode == "play" else QColor("#ff5c5c")
         ring = QColor(col)
         ring.setAlpha(255 if self.hover else 170)
@@ -1228,6 +1474,7 @@ class Main(QWidget):
         self.settings_dlg = None
         self._drag = None
         self._last_wd = time.time()
+        self._mouse_button_times = {}
 
         self.dh, self.dm, self.ds = Drum(99), Drum(59), Drum(59)
         self.dm.set_value(30)
@@ -1250,6 +1497,9 @@ class Main(QWidget):
         self.phone_btn.clicked.connect(self.show_qr)
         self.gear_btn = IconButton("gear", 22)
         self.gear_btn.clicked.connect(self.show_settings)
+        self.page_btn = IconButton("next", 18)
+        self.page_btn.setToolTip("More / Back")
+        self.page_btn.clicked.connect(self.toggle_page)
         self.coffee_btn = IconButton("coffee", 22)
         self.coffee_btn.setToolTip(t("coffee_tip"))
         self.coffee_btn.clicked.connect(self.open_coffee)
@@ -1259,6 +1509,7 @@ class Main(QWidget):
         top = QHBoxLayout()
         top.addWidget(self.phone_btn)
         top.addWidget(self.gear_btn)
+        top.addWidget(self.page_btn)
         top.addStretch()
         top.addWidget(self.coffee_btn)
         top.addWidget(self.close_btn)
@@ -1277,12 +1528,54 @@ class Main(QWidget):
         bottom.addStretch()
         bottom.addWidget(self.mode_pill)
 
+        # Sayfa 1: orijinal zamanlayıcı. Sayfa 2: aynı ölçüde hızlı süreler.
+        self.page1 = QWidget()
+        page1_layout = QVBoxLayout(self.page1)
+        page1_layout.setContentsMargins(0, 0, 0, 0)
+        page1_layout.setSpacing(6)
+        page1_layout.addLayout(row)
+        page1_layout.addLayout(bottom)
+
+        self.page2 = QWidget()
+        self.page2.setFixedSize(242, 168)
+        page2_layout = QVBoxLayout(self.page2)
+        page2_layout.setContentsMargins(10, 8, 10, 8)
+        page2_layout.setSpacing(7)
+        page2_layout.addStretch()
+        self.quick_title = QLabel()
+        self.quick_title.setAlignment(Qt.AlignCenter)
+        self.quick_title.setStyleSheet("color:#818894;font-size:10px;font-weight:bold;letter-spacing:1px;")
+        page2_layout.addWidget(self.quick_title)
+        quick_grid = QGridLayout()
+        quick_grid.setContentsMargins(0, 0, 0, 0)
+        quick_grid.setSpacing(8)
+        self.quick_buttons = []
+        for i in range(4):
+            q = QPushButton()
+            q.setFixedSize(100, 38)
+            q.setCursor(Qt.PointingHandCursor)
+            q.setStyleSheet("QPushButton{background:#1d222a;color:#ffb43c;border:1px solid #343b46;"
+                            "border-radius:9px;font-size:12px;font-weight:bold;}"
+                            "QPushButton:hover{border-color:#ffb43c;background:#252b34;}"
+                            "QPushButton:pressed{background:#ffb43c22;}")
+            q.clicked.connect(lambda _=False, idx=i: self.quick_action(idx))
+            self.quick_buttons.append(q)
+            quick_grid.addWidget(q, i // 2, i % 2)
+        page2_layout.addLayout(quick_grid)
+        page2_layout.addStretch()
+
+        self.page_stack = QStackedWidget(self)
+        self.page_stack.setFixedSize(242, 168)
+        self.page_stack.addWidget(self.page1)
+        self.page_stack.addWidget(self.page2)
+        self.page_stack.setCurrentIndex(0)
+
         lay = QVBoxLayout(self)
         lay.setContentsMargins(14, 6, 14, 12)
         lay.setSpacing(6)
         lay.addLayout(top)
-        lay.addLayout(row)
-        lay.addLayout(bottom)
+        lay.addWidget(self.page_stack)
+        self.update_quick_page()
         self.adjustSize()
 
         self.timer = QTimer(self)
@@ -1306,6 +1599,46 @@ class Main(QWidget):
     def refresh_pills(self):
         self.act_pill.setText(t("act_" + self.action) + " ▾")
         self.mode_pill.setText(t("mode_dur") if self.mode == "dur" else t("mode_clk"))
+
+    def show_page(self, index):
+        index = 1 if index else 0
+        self.page_stack.setCurrentIndex(index)
+        self.page_btn.set_mode("prev" if index else "next")
+
+    def toggle_page(self):
+        self.show_page(1 - self.page_stack.currentIndex())
+
+    def update_quick_page(self):
+        if not hasattr(self, "quick_buttons"):
+            return
+        running = self.running
+        self.quick_title.setText(t("quick_add") if running else t("quick_set"))
+        values = (5, 15, 30) if running else (15, 30, 45, 60)
+        for i, button in enumerate(self.quick_buttons):
+            visible = i < len(values)
+            button.setVisible(visible)
+            if visible:
+                value = values[i]
+                button.setText((f"+{value}" if running else str(value)) + t("min_suffix"))
+
+    def quick_action(self, index):
+        if self.running:
+            values = (5, 15, 30)
+            if 0 <= index < len(values):
+                self.extend(values[index] * 60)
+            return
+        values = (15, 30, 45, 60)
+        if not 0 <= index < len(values):
+            return
+        total = values[index] * 60
+        if self.mode != "dur":
+            self._apply_mode("dur")
+        self.dh.set_value(total // 3600)
+        self.dm.set_value((total % 3600) // 60)
+        self.ds.set_value(0)
+        self.dur_saved = (self.dh.value, self.dm.value, self.ds.value)
+        self.show_page(0)
+
 
     def set_action(self, a):
         if a in ACTIONS:
@@ -1420,6 +1753,64 @@ class Main(QWidget):
     def screen_off_now(self):
         monitor_off()
 
+    def mouse_move(self, dx, dy):
+        if not IS_WIN or (not dx and not dy):
+            return
+        try:
+            ctypes.windll.user32.mouse_event(0x0001, dx, dy, 0, 0)
+        except Exception:
+            pass
+
+    def mouse_click(self, button):
+        if not IS_WIN:
+            return
+        flags = {"left": (0x0002, 0x0004), "right": (0x0008, 0x0010)}
+        pair = flags.get(button)
+        if pair:
+            try:
+                ctypes.windll.user32.mouse_event(pair[0], 0, 0, 0, 0)
+                ctypes.windll.user32.mouse_event(pair[1], 0, 0, 0, 0)
+            except Exception:
+                pass
+
+    def mouse_button(self, button, down):
+        if not IS_WIN:
+            return
+        flags = {"left": (0x0002, 0x0004), "right": (0x0008, 0x0010)}
+        pair = flags.get(button)
+        if not pair:
+            return
+        if down:
+            if button not in self._mouse_button_times:
+                try:
+                    ctypes.windll.user32.mouse_event(pair[0], 0, 0, 0, 0)
+                except Exception:
+                    return
+            stamp = time.monotonic()
+            self._mouse_button_times[button] = stamp
+            QTimer.singleShot(7000, lambda b=button, ts=stamp: self._expire_mouse_button(b, ts))
+        else:
+            was_down = button in self._mouse_button_times
+            self._mouse_button_times.pop(button, None)
+            if was_down:
+                try:
+                    ctypes.windll.user32.mouse_event(pair[1], 0, 0, 0, 0)
+                except Exception:
+                    pass
+
+    def _expire_mouse_button(self, button, stamp):
+        last = self._mouse_button_times.get(button)
+        if last == stamp and time.monotonic() - stamp >= 6.5:
+            self.mouse_button(button, False)
+
+    def mouse_scroll(self, delta):
+        if not IS_WIN or not delta:
+            return
+        try:
+            ctypes.windll.user32.mouse_event(0x0800, 0, 0, delta, 0)
+        except Exception:
+            pass
+
     def on_update(self, ver, url):
         self._upd_url = url
         self._upd_action.setText(t("upd_avail", v=ver))
@@ -1475,6 +1866,7 @@ class Main(QWidget):
         self.arm_os_timer(total)
         SHARED.set(True, self.end_epoch, self.run_action)
         self.running = True
+        self.update_quick_page()
         self.lock_ui(True)
         self.timer.start()
         self.tick(first=True)
@@ -1482,6 +1874,7 @@ class Main(QWidget):
     def finish_ui(self):
         SHARED.set(False)
         self.running = False
+        self.update_quick_page()
         if self.mode != self.saved_mode:
             self._apply_mode(self.saved_mode)
         for d, v in zip((self.dh, self.dm, self.ds), self.saved):
@@ -1604,6 +1997,8 @@ class Main(QWidget):
     def quit_app(self):
         if self.running:
             run_cmd(["shutdown", "/a"])
+        for button in tuple(self._mouse_button_times):
+            self.mouse_button(button, False)
         self.end_fade(True)
         QApplication.quit()
 
@@ -1716,6 +2111,10 @@ def main():
         bridge.extend_req.connect(w.extend)
         bridge.wake_req.connect(w.wake_screen)
         bridge.screenoff_req.connect(w.screen_off_now)
+        bridge.mouse_move.connect(w.mouse_move)
+        bridge.mouse_click.connect(w.mouse_click)
+        bridge.mouse_button.connect(w.mouse_button)
+        bridge.mouse_scroll.connect(w.mouse_scroll)
         bridge.update_found.connect(w.on_update)
     except Exception:
         pass
