@@ -86,4 +86,4 @@ Windows, Python 3.10+ ve Inno Setup 6 gereklidir. `build_windows.bat` dosyasın�
 
 ## Sürüm
 
-İlk yayınlanan sürüm: 1.1
+Geliştirme sürümü: 1.2 (henüz yayımlanmamıştır). Son kararlı yayın: 1.1.
