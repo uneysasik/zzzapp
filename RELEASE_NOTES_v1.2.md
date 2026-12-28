@@ -16,4 +16,4 @@ The phone touchpad uses the same tokenized local-network connection as the exist
 
 ## Build and verification
 Run `build_windows.bat` on Windows with Python 3.10+ and Inno Setup 6.
-GitHub Actions verifies Python compilation and the embedded phone-page JavaScript syntax. A real Windows + phone functional test is still required before publishing the installer.
+GitHub Actions verifies Python compilation and the embedded phone-page JavaScript syntax. The Windows installer has been built and the 1.2 package is published through the UNYS Software Hub.
