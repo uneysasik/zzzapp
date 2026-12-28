@@ -88,4 +88,4 @@ Windows, Python 3.10+ ve Inno Setup 6 gereklidir. `build_windows.bat` dosyasın�
 
 ## Sürüm
 
-Güncel genel indirme sürümü: 1.2. Zzzapp 1.3 kaynak kodu hazırlandı; yeni kurulum paketi Hub'a yüklendikten sonra genel sürüm numarası güncellenecek.
+Güncel genel indirme sürümü: 1.3 — UNYS Software Hub üzerinden yayımlanmıştır.
