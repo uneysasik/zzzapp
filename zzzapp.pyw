@@ -163,28 +163,28 @@ STR["fr"] = {
 # Yeni 1.2 arayüz metinleri
 STR["en"].update({
     "tab_timer": "Timer", "tab_touch": "Touchpad",
-    "pad_hint": "Drag to move the pointer",
+    "pad_hint": "Move pointer · Tap click · Double-tap open · Double-tap hold to drag",
     "pad_surface": "Touch area", "scroll_hint": "Scroll",
     "mouse_left": "Left click", "mouse_right": "Right click",
     "quick_set": "QUICK TIMER", "quick_add": "ADD TIME",
 })
 STR["tr"].update({
     "tab_timer": "Zamanlayıcı", "tab_touch": "Touchpad",
-    "pad_hint": "İşaretçiyi hareket ettirmek için sürükle",
+    "pad_hint": "Hareket: işaretçi · Dokun: tık · Çift dokun: aç · Çift dokunup sürükle: taşı",
     "pad_surface": "Dokunmatik alan", "scroll_hint": "Kaydır",
     "mouse_left": "Sol tık", "mouse_right": "Sağ tık",
     "quick_set": "HIZLI SÜRELER", "quick_add": "SÜRE EKLE",
 })
 STR["nl"].update({
     "tab_timer": "Timer", "tab_touch": "Touchpad",
-    "pad_hint": "Sleep om de aanwijzer te verplaatsen",
+    "pad_hint": "Beweeg aanwijzer · Tik: klik · Dubbeltik: openen · Dubbeltik en sleep: verplaatsen",
     "pad_surface": "Aanraakvlak", "scroll_hint": "Scrollen",
     "mouse_left": "Linkermuisknop", "mouse_right": "Rechtermuisknop",
     "quick_set": "SNELLE TIMER", "quick_add": "TIJD TOEVOEGEN",
 })
 STR["fr"].update({
     "tab_timer": "Minuteur", "tab_touch": "Pavé tactile",
-    "pad_hint": "Faites glisser pour déplacer le pointeur",
+    "pad_hint": "Déplacer · Toucher : cliquer · Double toucher : ouvrir · Maintenir et glisser : déplacer",
     "pad_surface": "Zone tactile", "scroll_hint": "Défilement",
     "mouse_left": "Clic gauche", "mouse_right": "Clic droit",
     "quick_set": "MINUTEUR RAPIDE", "quick_add": "AJOUTER DU TEMPS",
@@ -493,6 +493,7 @@ class Bridge(QObject):
     update_found = Signal(str, str)
     mouse_move = Signal(int, int)
     mouse_click = Signal(str)
+    mouse_button = Signal(str, bool)
     mouse_scroll = Signal(int)
 
 
@@ -564,17 +565,26 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 .stop{border-color:#ff5c5caa;color:#ff7a7a}
 .navtabs{margin:0 auto 2px;flex-shrink:0}
 .touch-view{width:min(100%,440px);gap:14px}
-.padwrap{display:flex;align-items:stretch;width:100%;height:min(52vh,400px);min-height:230px;gap:8px;touch-action:none}
-.pad,.scrollpad{position:relative;display:flex;align-items:center;justify-content:center;
- border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#191e25,#11151b);
- color:#9b7a44;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
-.pad{flex:1;min-width:0}
-.scrollpad{width:58px;flex-shrink:0;flex-direction:column;gap:8px}
-.pad::after,.scrollpad::after{content:"";position:absolute;inset:7px;border:1px solid #ffb43c18;border-radius:12px;pointer-events:none}
+.padwrap{display:flex;align-items:stretch;width:100%;height:min(52vh,400px);min-height:230px;touch-action:none}
+.pad{position:relative;display:flex;align-items:center;justify-content:center;flex:1;min-width:0;
+ padding:0 40px 0 12px;border:1px solid var(--line);border-radius:18px;
+ background:linear-gradient(145deg,#191e25,#11151b);color:#9b7a44;
+ touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+.pad::after{content:"";position:absolute;inset:7px;border:1px solid #ffb43c18;border-radius:12px;pointer-events:none}
 .pad strong{font-size:14px;font-weight:600;letter-spacing:.4px}
-.pad small,.scrollpad small{font-size:11px;opacity:.65}
-.pad.active,.scrollpad.active{border-color:var(--amber);background:#ffb43c12}
-.scrollglyph{font-size:26px;line-height:1}
+.pad small{font-size:11px;opacity:.65}
+.pad.active{border-color:var(--amber);background:#ffb43c12}
+.scroll-strip{position:absolute;z-index:2;right:9px;top:10px;bottom:10px;width:23px;
+ display:flex;align-items:center;justify-content:center;border-left:1px solid #ffb43c55;
+ border-radius:0 9px 9px 0;background:linear-gradient(90deg,#ffb43c0a,#ffb43c20);
+ color:#d99a37;touch-action:none;user-select:none;-webkit-user-select:none}
+.scroll-strip::before{content:"";position:absolute;left:5px;top:10px;bottom:10px;width:2px;
+ border-radius:2px;background:#ffb43c55}
+.scroll-strip span{font-size:17px;writing-mode:vertical-rl;letter-spacing:1px;opacity:.9}
+.scroll-strip.active{background:#ffb43c35;border-left-color:#ffd27b}
+.mousebuttons{display:flex;gap:12px;width:100%}
+.mousebuttons .btn{flex:1;touch-action:none}
+.touch-note{font-size:11px;opacity:.58;text-align:center;line-height:1.45}
 .mousebuttons{display:flex;gap:12px;width:100%}
 .mousebuttons .btn{flex:1}
 .touch-note{font-size:11px;opacity:.58;text-align:center;line-height:1.45}
@@ -607,8 +617,10 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 </div>
 <div id="touch" class="view touch-view hidden">
  <div class="padwrap">
-  <div class="pad" id="mousePad"><div><strong>{{pad_surface}}</strong><br><small>{{pad_hint}}</small></div></div>
-  <div class="scrollpad" id="scrollPad"><span class="scrollglyph">↕</span><strong>{{scroll_hint}}</strong></div>
+  <div class="pad" id="mousePad">
+   <div><strong>{{pad_surface}}</strong><br><small>{{pad_hint}}</small></div>
+   <div class="scroll-strip" id="scrollPad" aria-label="{{scroll_hint}}" title="{{scroll_hint}}"><span>↕</span></div>
+  </div>
  </div>
  <div class="mousebuttons"><button class="btn" id="leftClick">{{mouse_left}}</button><button class="btn" id="rightClick">{{mouse_right}}</button></div>
  <div class="touch-note">{{touch_note}}</div>
@@ -700,55 +712,110 @@ function postMouse(path,body){
 $('#tabTimer').onclick=()=>{touchMode=false;$('#tabTimer').classList.add('on');$('#tabTouch').classList.remove('on');render()};
 $('#tabTouch').onclick=()=>{touchMode=true;$('#tabTouch').classList.add('on');$('#tabTimer').classList.remove('on');render()};
 
-// Trackpad: send coalesced relative motion to keep the local connection responsive.
-const mousePad=$('#mousePad'),scrollPad=$('#scrollPad');
-let padPointer=null,padLast=null,scrollPointer=null,scrollLastY=0;
+// Touchpad commands are serialized so button release never overtakes pointer movement.
+const mousePad=$('#mousePad'),scrollPad=$('#scrollPad'),leftClick=$('#leftClick');
+let mouseQueue=Promise.resolve();
+function postMouse(path,body){
+  mouseQueue=mouseQueue.then(()=>fetch(path,{method:'POST',body:JSON.stringify(body||{})})).catch(()=>{});
+  return mouseQueue;
+}
+const heldButtons=new Set();
+let holdHeartbeat=0;
+function holdMouseButton(button,down){
+  if(down)heldButtons.add(button);else heldButtons.delete(button);
+  postMouse('mouse/button',{button,down});
+  if(heldButtons.size&&!holdHeartbeat){
+    holdHeartbeat=setInterval(()=>heldButtons.forEach(b=>postMouse('mouse/button',{button:b,down:true})),2000);
+  }else if(!heldButtons.size&&holdHeartbeat){
+    clearInterval(holdHeartbeat);holdHeartbeat=0;
+  }
+}
+let padPointer=null,padGesture=null,scrollPointer=null,scrollLastY=0;
 let moveDX=0,moveDY=0,moveTimer=0,scrollCarry=0;
+let lastTapAt=0,lastTapPos=null;
+const dragThreshold=8,doubleTapWindow=360;
 function flushMouseMove(){
   const dx=Math.max(-700,Math.min(700,Math.round(moveDX)));
   const dy=Math.max(-700,Math.min(700,Math.round(moveDY)));
   moveDX=0;moveDY=0;moveTimer=0;
-  if(dx||dy)postMouse('mouse/move',{dx:dx,dy:dy});
+  if(dx||dy)postMouse('mouse/move',{dx,dy});
 }
 function queueMouseMove(dx,dy){
   moveDX+=dx*1.65;moveDY+=dy*1.65;
   if(!moveTimer)moveTimer=setTimeout(flushMouseMove,18);
 }
 mousePad.addEventListener('pointerdown',e=>{
-  if(padPointer!==null)return;
-  padPointer=e.pointerId;padLast={x:e.clientX,y:e.clientY};
+  if(e.target.closest('#scrollPad')||padPointer!==null)return;
+  const now=Date.now();
+  const nearLast=lastTapPos&&Math.hypot(e.clientX-lastTapPos.x,e.clientY-lastTapPos.y)<34;
+  const dragArmed=!!(lastTapAt&&now-lastTapAt<doubleTapWindow&&nearLast);
+  padPointer=e.pointerId;
+  padGesture={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,dragArmed,dragging:false};
   mousePad.setPointerCapture(e.pointerId);mousePad.classList.add('active');
   e.preventDefault();
 });
 mousePad.addEventListener('pointermove',e=>{
-  if(e.pointerId!==padPointer||!padLast)return;
-  queueMouseMove(e.clientX-padLast.x,e.clientY-padLast.y);
-  padLast={x:e.clientX,y:e.clientY};e.preventDefault();
+  if(e.pointerId!==padPointer||!padGesture)return;
+  const g=padGesture,dx=e.clientX-g.lastX,dy=e.clientY-g.lastY;
+  if(!g.dragging&&Math.hypot(e.clientX-g.x,e.clientY-g.y)>=dragThreshold){
+    g.dragging=true;
+    if(g.dragArmed)holdMouseButton('left',true);
+  }
+  if(g.dragging)queueMouseMove(dx,dy);
+  g.lastX=e.clientX;g.lastY=e.clientY;e.preventDefault();
 });
 function endPadPointer(e){
-  if(e.pointerId===padPointer){padPointer=null;padLast=null;mousePad.classList.remove('active')}
+  if(e.pointerId!==padPointer||!padGesture)return;
+  const g=padGesture;
+  if(moveTimer){clearTimeout(moveTimer);flushMouseMove()}
+  if(g.dragging){
+    if(g.dragArmed)holdMouseButton('left',false);
+    lastTapAt=0;lastTapPos=null;
+  }else{
+    postMouse('mouse/click',{button:'left'});
+    lastTapAt=Date.now();lastTapPos={x:e.clientX,y:e.clientY};
+  }
+  padPointer=null;padGesture=null;mousePad.classList.remove('active');
 }
 mousePad.addEventListener('pointerup',endPadPointer);
-mousePad.addEventListener('pointercancel',endPadPointer);
+mousePad.addEventListener('pointercancel',e=>{
+  if(e.pointerId===padPointer&&padGesture?.dragging&&padGesture.dragArmed)holdMouseButton('left',false);
+  if(e.pointerId===padPointer){padPointer=null;padGesture=null;mousePad.classList.remove('active')}
+});
 
+// The slim strip is part of the touch surface but handles vertical scrolling independently.
 scrollPad.addEventListener('pointerdown',e=>{
   if(scrollPointer!==null)return;
   scrollPointer=e.pointerId;scrollLastY=e.clientY;scrollCarry=0;
-  scrollPad.setPointerCapture(e.pointerId);scrollPad.classList.add('active');e.preventDefault();
+  scrollPad.setPointerCapture(e.pointerId);scrollPad.classList.add('active');
+  e.stopPropagation();e.preventDefault();
 });
 scrollPad.addEventListener('pointermove',e=>{
   if(e.pointerId!==scrollPointer)return;
   scrollCarry+=(e.clientY-scrollLastY)*2.2;scrollLastY=e.clientY;
-  const notches=Math.trunc(scrollCarry/100);
-  if(notches){scrollCarry-=notches*100;postMouse('mouse/scroll',{delta:notches*120})}
-  e.preventDefault();
+  const notches=Math.trunc(scrollCarry/55);
+  if(notches){scrollCarry-=notches*55;postMouse('mouse/scroll',{delta:notches*120})}
+  e.stopPropagation();e.preventDefault();
 });
 function endScrollPointer(e){
   if(e.pointerId===scrollPointer){scrollPointer=null;scrollPad.classList.remove('active')}
 }
 scrollPad.addEventListener('pointerup',endScrollPointer);
 scrollPad.addEventListener('pointercancel',endScrollPointer);
-$('#leftClick').onclick=()=>postMouse('mouse/click',{button:'left'});
+
+// Hold the left button and move another finger on the touch surface to drag desktop items.
+let leftPointer=null;
+leftClick.addEventListener('pointerdown',e=>{
+  if(leftPointer!==null)return;
+  leftPointer=e.pointerId;leftClick.setPointerCapture(e.pointerId);
+  holdMouseButton('left',true);e.preventDefault();
+});
+function releaseLeft(e){
+  if(e.pointerId!==leftPointer)return;
+  leftPointer=null;holdMouseButton('left',false);e.preventDefault();
+}
+leftClick.addEventListener('pointerup',releaseLeft);
+leftClick.addEventListener('pointercancel',releaseLeft);
 $('#rightClick').onclick=()=>postMouse('mouse/click',{button:'right'});
 
 $('#go').onclick=()=>{const s=seconds();if(s<=0)return;if(mode==='dur')store('dur',s);send('start',{seconds:s,action:action})};
@@ -848,6 +915,13 @@ def make_handler(token, bridge, page):
                     self._send(400, '{"ok":false}')
                     return
                 bridge.mouse_click.emit(button)
+            elif rest == "mouse/button" and IS_WIN:
+                button = str(data.get("button", ""))
+                down = data.get("down")
+                if button not in ("left", "right") or not isinstance(down, bool):
+                    self._send(400, '{"ok":false}')
+                    return
+                bridge.mouse_button.emit(button, down)
             elif rest == "mouse/scroll" and IS_WIN:
                 try:
                     delta = max(-1200, min(1200, int(data.get("delta", 0))))
@@ -1392,6 +1466,7 @@ class Main(QWidget):
         self.settings_dlg = None
         self._drag = None
         self._last_wd = time.time()
+        self._mouse_button_times = {}
 
         self.dh, self.dm, self.ds = Drum(99), Drum(59), Drum(59)
         self.dm.set_value(30)
@@ -1690,6 +1765,36 @@ class Main(QWidget):
             except Exception:
                 pass
 
+    def mouse_button(self, button, down):
+        if not IS_WIN:
+            return
+        flags = {"left": (0x0002, 0x0004), "right": (0x0008, 0x0010)}
+        pair = flags.get(button)
+        if not pair:
+            return
+        if down:
+            if button not in self._mouse_button_times:
+                try:
+                    ctypes.windll.user32.mouse_event(pair[0], 0, 0, 0, 0)
+                except Exception:
+                    return
+            stamp = time.monotonic()
+            self._mouse_button_times[button] = stamp
+            QTimer.singleShot(7000, lambda b=button, ts=stamp: self._expire_mouse_button(b, ts))
+        else:
+            was_down = button in self._mouse_button_times
+            self._mouse_button_times.pop(button, None)
+            if was_down:
+                try:
+                    ctypes.windll.user32.mouse_event(pair[1], 0, 0, 0, 0)
+                except Exception:
+                    pass
+
+    def _expire_mouse_button(self, button, stamp):
+        last = self._mouse_button_times.get(button)
+        if last == stamp and time.monotonic() - stamp >= 6.5:
+            self.mouse_button(button, False)
+
     def mouse_scroll(self, delta):
         if not IS_WIN or not delta:
             return
@@ -1884,6 +1989,8 @@ class Main(QWidget):
     def quit_app(self):
         if self.running:
             run_cmd(["shutdown", "/a"])
+        for button in tuple(self._mouse_button_times):
+            self.mouse_button(button, False)
         self.end_fade(True)
         QApplication.quit()
 
@@ -1998,6 +2105,7 @@ def main():
         bridge.screenoff_req.connect(w.screen_off_now)
         bridge.mouse_move.connect(w.mouse_move)
         bridge.mouse_click.connect(w.mouse_click)
+        bridge.mouse_button.connect(w.mouse_button)
         bridge.mouse_scroll.connect(w.mouse_scroll)
         bridge.update_found.connect(w.on_update)
     except Exception:
