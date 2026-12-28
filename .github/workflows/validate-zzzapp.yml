@@ -3,6 +3,7 @@ name: Validate Zzzapp source
 on:
   push:
     branches:
+      - main
       - feature/v1.2-compact-touchpad
   pull_request:
     branches:
