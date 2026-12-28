@@ -9,7 +9,7 @@ Zzzapp is a lightweight Windows utility for scheduling power actions with a simp
 - Optional gradual volume reduction before the scheduled action.
 - Optional screen-off timer.
 - Compact second page with one-tap timer presets and +5 / +15 / +30 minute extensions.
-- Phone control through a QR code: manage the timer, wake or turn off the screen, and use the phone as a touchpad with pointer movement, tap-to-click, double-tap-to-open, hold-and-drag, left/right click, and a slim integrated scroll strip.
+- Phone control through a QR code: manage the timer, wake or turn off the screen, use the phone as a touchpad, and type into the active Windows window with the phone keyboard. The touchpad supports pointer movement, tap-to-click, double-tap-to-open, hold-and-drag, left/right click, and a slim integrated scroll strip. The keyboard supports Unicode text, Turkish characters, navigation keys, Enter, Tab, Backspace, Delete, and modifier shortcuts.
 - System-tray controls and optional launch with Windows.
 - Interface languages: Turkish, English, Dutch, and French.
 - Optional update check through the public `latest.json` manifest.
@@ -20,7 +20,7 @@ Download the current **Zzzapp-Setup.exe** installer from the [UNYS Software Hub]
 
 ## Phone-control security
 
-Phone control is intended for a trusted private local network. The app starts a small HTTP server on the PC and uses a randomly generated URL token included in the QR code. The installer adds a Windows Firewall rule limited to the local subnet. The local HTTP connection is not encrypted. Do not use phone control on public or untrusted Wi-Fi networks, and do not share the QR code with people you do not trust.
+Phone control is intended for a trusted private local network. The app starts a small HTTP server on the PC and uses a randomly generated URL token included in the QR code. The installer adds a Windows Firewall rule limited to the local subnet. The local HTTP connection is not encrypted. A connected phone can move/click the mouse and send keyboard input to the active Windows window. Do not use phone control on public or untrusted Wi-Fi networks, and do not share the QR code with people you do not trust.
 
 ## Run without installing
 
@@ -44,7 +44,7 @@ The app reads:
 
 `https://raw.githubusercontent.com/uneysasik/zzzapp/main/latest.json`
 
-When publishing an update, upload the installer through the UNYS Software Hub admin panel, then update the manifest's version and URL fields. The manifest URL points to the Hub's tracked download endpoint.
+When publishing an update, upload the installer through the UNYS Software Hub admin panel, then update the manifest's version and URL fields. The manifest URL points to the Hub's tracked download endpoint. Do not change the manifest version until the matching installer is live in the Hub.
 
 ## Links
 
@@ -64,8 +64,9 @@ Zzzapp, Windows bilgisayarınızı geri sayım veya belirli bir saate göre kapa
 - Zamanlanan işlemden önce isteğe bağlı kademeli ses kısma.
 - İsteğe bağlı ekran kapatma zamanlayıcısı.
 - Aynı boyutta ikinci sayfada hızlı süre seçimi ve çalışan zamanlayıcıya +5 / +15 / +30 dakika ekleme.
-- QR koduyla telefondan kontrol: zamanlayıcıyı yönetme, ekranı uyandırma/kapatma ve telefonu touchpad olarak kullanma.
+- QR koduyla telefondan kontrol: zamanlayıcıyı yönetme, ekranı uyandırma/kapatma, touchpad ile fareyi kullanma ve telefon klavyesiyle etkin Windows penceresine yazı yazma.
 - Touchpad üzerinde işaretçi hareketi, dokunarak sol tık, çift dokunarak uygulama açma, basılı tutup sürükleyerek seçim/taşıma, sol/sağ tık ve sağ kenara entegre ince kaydırma şeridi.
+- Telefon klavyesiyle Unicode metin ve Türkçe karakter girişi; Enter, Tab, Backspace, Delete, yön/navigasyon tuşları ve Ctrl/Alt/Shift/Win kısayolları.
 - Sistem tepsisi kontrolleri ve isteğe bağlı Windows başlangıcı.
 - Türkçe, İngilizce, Hollandaca ve Fransızca arayüz.
 
@@ -75,7 +76,7 @@ Güncel **Zzzapp-Setup.exe** kurulum dosyasını [UNYS Software Hub](https://uny
 
 ### Telefon kontrolü güvenliği
 
-Telefon kontrolü güvenilir bir özel yerel ağ için tasarlanmıştır. Uygulama bilgisayarda küçük bir HTTP sunucusu başlatır ve QR kodunun içinde rastgele oluşturulan bir URL anahtarı kullanır. Kurulum, yalnızca yerel alt ağdan erişime izin veren bir Windows Güvenlik Duvarı kuralı ekler. Yerel HTTP bağlantısı şifrelenmez. Bu nedenle telefon kontrolünü halka açık veya güvenilmeyen Wi-Fi ağlarında kullanmayın ve QR kodunu başkalarıyla paylaşmayın.
+Telefon kontrolü güvenilir bir özel yerel ağ için tasarlanmıştır. Uygulama bilgisayarda küçük bir HTTP sunucusu başlatır ve QR kodunun içinde rastgele oluşturulan bir URL anahtarı kullanır. Kurulum, yalnızca yerel alt ağdan erişime izin veren bir Windows Güvenlik Duvarı kuralı ekler. Yerel HTTP bağlantısı şifrelenmez. Bağlanan telefon fareyi hareket ettirebilir/tıklayabilir ve etkin Windows penceresine klavye girdisi gönderebilir. Bu nedenle telefon kontrolünü halka açık veya güvenilmeyen Wi-Fi ağlarında kullanmayın ve QR kodunu başkalarıyla paylaşmayın.
 
 ### Kurulumsuz çalıştırma
 
@@ -87,4 +88,4 @@ Windows, Python 3.10+ ve Inno Setup 6 gereklidir. `build_windows.bat` dosyasın�
 
 ## Sürüm
 
-Güncel genel sürüm: 1.2 — UNYS Software Hub üzerinden yayımlanmıştır.
+Güncel genel indirme sürümü: 1.2. Zzzapp 1.3 kaynak kodu hazırlandı; yeni kurulum paketi Hub'a yüklendikten sonra genel sürüm numarası güncellenecek.
