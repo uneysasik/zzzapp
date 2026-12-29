@@ -43,7 +43,7 @@ except Exception:
     QSoundEffect = None
 
 APP = "Zzzapp"
-VERSION = "1.3"
+VERSION = "1.3.1"
 # Güncelleme denetimi için latest.json adresi (https). Boşsa özellik kapalı kalır.
 # Örnek: "https://raw.githubusercontent.com/KULLANICI/zzzapp/main/latest.json"
 UPDATE_URL = "https://raw.githubusercontent.com/uneysasik/zzzapp/main/latest.json"
@@ -334,7 +334,65 @@ def fw_fix(port):
         return False
 
 
+# Windows power-state flags. Keep the system awake without requesting the display.
+ES_CONTINUOUS = 0x80000000
+ES_SYSTEM_REQUIRED = 0x00000001
+ES_DISPLAY_REQUIRED = 0x00000002
+_SCREEN_OFF_HOLD_ACTIVE = False
+_SCREEN_OFF_LAST_INPUT = None
+
+
+class _LASTINPUTINFO(ctypes.Structure):
+    _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
+
+
+def _set_execution_state(flags):
+    """Call SetThreadExecutionState with pointer-safe ctypes types."""
+    if not IS_WIN:
+        return 0
+    try:
+        fn = ctypes.WinDLL("kernel32", use_last_error=True).SetThreadExecutionState
+        fn.argtypes = [ctypes.c_uint]
+        fn.restype = ctypes.c_uint
+        return fn(ctypes.c_uint(flags))
+    except Exception:
+        return 0
+
+
+def _last_input_tick():
+    """Return the last session input tick, or None if unavailable."""
+    if not IS_WIN:
+        return None
+    try:
+        info = _LASTINPUTINFO()
+        info.cbSize = ctypes.sizeof(_LASTINPUTINFO)
+        fn = ctypes.windll.user32.GetLastInputInfo
+        fn.argtypes = [ctypes.POINTER(_LASTINPUTINFO)]
+        fn.restype = ctypes.c_bool
+        return int(info.dwTime) if fn(ctypes.byref(info)) else None
+    except Exception:
+        return None
+
+
+def release_system_awake_request():
+    """Release the temporary no-idle-sleep request set by Screen Off."""
+    global _SCREEN_OFF_HOLD_ACTIVE, _SCREEN_OFF_LAST_INPUT
+    if IS_WIN:
+        _set_execution_state(ES_CONTINUOUS)
+    _SCREEN_OFF_HOLD_ACTIVE = False
+    _SCREEN_OFF_LAST_INPUT = None
+
+
 def monitor_off():
+    """Turn off display(s), but keep Windows awake until wake/input/exit."""
+    global _SCREEN_OFF_HOLD_ACTIVE, _SCREEN_OFF_LAST_INPUT
+    if not IS_WIN:
+        return
+    # ES_SYSTEM_REQUIRED prevents idle sleep. Do NOT set ES_DISPLAY_REQUIRED:
+    # that flag would keep the display on and defeat Screen Off.
+    _set_execution_state(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
+    _SCREEN_OFF_LAST_INPUT = _last_input_tick()
+    _SCREEN_OFF_HOLD_ACTIVE = True
     try:
         ctypes.windll.user32.SendMessageW(0xFFFF, 0x0112, 0xF170, 2)
     except Exception:
@@ -342,17 +400,20 @@ def monitor_off():
 
 
 def monitor_on():
-    """Kararmış monitörü 'fareyi oynatmışım gibi' uyandırır (bilgisayar uykuda değilse)."""
+    """Wake all displays, reset idle timers, then restore normal Windows policy."""
     if not IS_WIN:
         return
     try:
-        k32, u32 = ctypes.windll.kernel32, ctypes.windll.user32
-        k32.SetThreadExecutionState(0x00000002 | 0x00000001)   # ekran/sistem boşta sayacını sıfırla
-        u32.SendMessageW(0xFFFF, 0x0112, 0xF170, -1)           # SC_MONITORPOWER: aç
-        u32.mouse_event(0x0001, 1, 0, 0, 0)                    # imleci 1 px oynat ve geri al
+        # One-shot request: reset both idle timers without creating a lasting hold.
+        _set_execution_state(ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED)
+        u32 = ctypes.windll.user32
+        u32.SendMessageW(0xFFFF, 0x0112, 0xF170, -1)
+        u32.mouse_event(0x0001, 1, 0, 0, 0)
         u32.mouse_event(0x0001, -1, 0, 0, 0)
     except Exception:
         pass
+    finally:
+        release_system_awake_request()
 
 
 # ---------------------------------------------------------------- ses seviyesi (pycaw)
@@ -2126,6 +2187,8 @@ class Main(QWidget):
         run_cmd(["shutdown", "/a"])
         self.timer.stop()
         self.end_fade(True)
+        if self.screen_done:
+            monitor_on()
         self.finish_ui()
 
     def extend(self, secs):
@@ -2180,6 +2243,12 @@ class Main(QWidget):
         now = time.time()
         gap = now - self._last_wd
         self._last_wd = now
+        # Physical or phone mouse/keyboard input should release Screen Off's
+        # temporary keep-awake request and restore normal Windows power policy.
+        if _SCREEN_OFF_HOLD_ACTIVE and _SCREEN_OFF_LAST_INPUT is not None:
+            current_input = _last_input_tick()
+            if current_input is not None and current_input != _SCREEN_OFF_LAST_INPUT:
+                monitor_on()
         if gap > 15:                         # uyku / hazırda beklemeden döndük
             if self.running and not self.fired:
                 self.tick()
@@ -2216,6 +2285,9 @@ class Main(QWidget):
     def fire(self):
         self.fired = True
         self.timer.stop()
+        # The scheduled power action must run normally; the keep-awake request
+        # only exists to protect the screen-off interval before the action.
+        release_system_awake_request()
         a = self.run_action
         if a in ("shutdown", "restart"):
             return                           # işi Windows'un zamanlayıcısı yapıyor
@@ -2233,6 +2305,7 @@ class Main(QWidget):
         QTimer.singleShot(1500, lambda: self.finish_ui() if rid == self.run_id and self.fired else None)
 
     def quit_app(self):
+        monitor_on()
         if self.running:
             run_cmd(["shutdown", "/a"])
         for button in tuple(self._mouse_button_times):
@@ -2312,6 +2385,7 @@ def main():
         return
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
+    app.aboutToQuit.connect(release_system_awake_request)
     hidden = "--hidden" in sys.argv
 
     sock = QLocalSocket()
