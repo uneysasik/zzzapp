@@ -43,7 +43,7 @@ except Exception:
     QSoundEffect = None
 
 APP = "Zzzapp"
-VERSION = "1.3.1"
+VERSION = "1.3.2"
 # Güncelleme denetimi için latest.json adresi (https). Boşsa özellik kapalı kalır.
 # Örnek: "https://raw.githubusercontent.com/KULLANICI/zzzapp/main/latest.json"
 UPDATE_URL = "https://raw.githubusercontent.com/uneysasik/zzzapp/main/latest.json"
@@ -338,25 +338,125 @@ def fw_fix(port):
 ES_CONTINUOUS = 0x80000000
 ES_SYSTEM_REQUIRED = 0x00000001
 ES_DISPLAY_REQUIRED = 0x00000002
+_POWER_REQUEST_SYSTEM_REQUIRED = 1  # POWER_REQUEST_TYPE.PowerRequestSystemRequired
+_POWER_REQUEST_CONTEXT_SIMPLE_STRING = 0x00000001
+_POWER_REQUEST_HANDLE = None
+_POWER_REQUEST_ACTIVE = False
 _SCREEN_OFF_HOLD_ACTIVE = False
 _SCREEN_OFF_LAST_INPUT = None
+
+
+class _REASON_CONTEXT_UNION(ctypes.Union):
+    _fields_ = [("SimpleReasonString", ctypes.c_wchar_p)]
+
+
+class _REASON_CONTEXT(ctypes.Structure):
+    _anonymous_ = ("Reason",)
+    _fields_ = [
+        ("Version", ctypes.c_uint),
+        ("Flags", ctypes.c_uint),
+        ("Reason", _REASON_CONTEXT_UNION),
+    ]
 
 
 class _LASTINPUTINFO(ctypes.Structure):
     _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
 
 
+def _power_debug(message):
+    """Append power-management diagnostics to the current user's local app data."""
+    try:
+        root = Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / APP
+        root.mkdir(parents=True, exist_ok=True)
+        with (root / "power-debug.log").open("a", encoding="utf-8") as log:
+            log.write(f"{datetime.now().isoformat(timespec='seconds')} {message}\\n")
+    except Exception:
+        pass
+
+
 def _set_execution_state(flags):
-    """Call SetThreadExecutionState with pointer-safe ctypes types."""
+    """Legacy execution-state fallback; returns the previous state or zero on failure."""
     if not IS_WIN:
         return 0
     try:
-        fn = ctypes.WinDLL("kernel32", use_last_error=True).SetThreadExecutionState
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        fn = kernel32.SetThreadExecutionState
         fn.argtypes = [ctypes.c_uint]
         fn.restype = ctypes.c_uint
-        return fn(ctypes.c_uint(flags))
-    except Exception:
+        result = int(fn(ctypes.c_uint(flags)))
+        if not result:
+            _power_debug(f"SetThreadExecutionState FAILED flags=0x{flags:08X} winerr={ctypes.get_last_error()}")
+        return result
+    except Exception as exc:
+        _power_debug(f"SetThreadExecutionState EXCEPTION {exc!r}")
         return 0
+
+
+def _start_power_request():
+    """Create a named Windows PowerRequestSystemRequired request."""
+    global _POWER_REQUEST_HANDLE, _POWER_REQUEST_ACTIVE
+    if not IS_WIN:
+        return False
+    if _POWER_REQUEST_HANDLE is not None and _POWER_REQUEST_ACTIVE:
+        return True
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        create = kernel32.PowerCreateRequest
+        create.argtypes = [ctypes.POINTER(_REASON_CONTEXT)]
+        create.restype = ctypes.c_void_p
+        set_request = kernel32.PowerSetRequest
+        set_request.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        set_request.restype = ctypes.c_bool
+        context = _REASON_CONTEXT()
+        context.Version = 0
+        context.Flags = _POWER_REQUEST_CONTEXT_SIMPLE_STRING
+        context.SimpleReasonString = "Zzzapp: keep Windows awake while the display is off"
+        handle = create(ctypes.byref(context))
+        invalid_handle = ctypes.c_void_p(-1).value
+        if handle is None or handle == invalid_handle:
+            _power_debug(f"PowerCreateRequest FAILED winerr={ctypes.get_last_error()}")
+            return False
+        if not set_request(handle, _POWER_REQUEST_SYSTEM_REQUIRED):
+            error = ctypes.get_last_error()
+            kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+            kernel32.CloseHandle.restype = ctypes.c_bool
+            kernel32.CloseHandle(handle)
+            _power_debug(f"PowerSetRequest(SystemRequired) FAILED winerr={error}")
+            return False
+        _POWER_REQUEST_HANDLE = handle
+        _POWER_REQUEST_ACTIVE = True
+        _power_debug("PowerSetRequest(SystemRequired) ACTIVE")
+        return True
+    except Exception as exc:
+        _power_debug(f"Power request EXCEPTION {exc!r}")
+        return False
+
+
+def _clear_power_request():
+    """Clear the system-required request and close its handle."""
+    global _POWER_REQUEST_HANDLE, _POWER_REQUEST_ACTIVE
+    handle = _POWER_REQUEST_HANDLE
+    _POWER_REQUEST_HANDLE = None
+    was_active = _POWER_REQUEST_ACTIVE
+    _POWER_REQUEST_ACTIVE = False
+    if not IS_WIN or handle is None:
+        return
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        clear = kernel32.PowerClearRequest
+        clear.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        clear.restype = ctypes.c_bool
+        close = kernel32.CloseHandle
+        close.argtypes = [ctypes.c_void_p]
+        close.restype = ctypes.c_bool
+        if was_active and not clear(handle, _POWER_REQUEST_SYSTEM_REQUIRED):
+            _power_debug(f"PowerClearRequest FAILED winerr={ctypes.get_last_error()}")
+        if not close(handle):
+            _power_debug(f"CloseHandle(power request) FAILED winerr={ctypes.get_last_error()}")
+        else:
+            _power_debug("Power request cleared and handle closed")
+    except Exception as exc:
+        _power_debug(f"Power request cleanup EXCEPTION {exc!r}")
 
 
 def _last_input_tick():
@@ -370,13 +470,15 @@ def _last_input_tick():
         fn.argtypes = [ctypes.POINTER(_LASTINPUTINFO)]
         fn.restype = ctypes.c_bool
         return int(info.dwTime) if fn(ctypes.byref(info)) else None
-    except Exception:
+    except Exception as exc:
+        _power_debug(f"GetLastInputInfo EXCEPTION {exc!r}")
         return None
 
 
 def release_system_awake_request():
-    """Release the temporary no-idle-sleep request set by Screen Off."""
+    """Release both explicit and legacy sleep-prevention requests."""
     global _SCREEN_OFF_HOLD_ACTIVE, _SCREEN_OFF_LAST_INPUT
+    _clear_power_request()
     if IS_WIN:
         _set_execution_state(ES_CONTINUOUS)
     _SCREEN_OFF_HOLD_ACTIVE = False
@@ -384,34 +486,44 @@ def release_system_awake_request():
 
 
 def monitor_off():
-    """Turn off display(s), but keep Windows awake until wake/input/exit."""
+    """Turn off display(s), while explicitly preventing automatic system sleep."""
     global _SCREEN_OFF_HOLD_ACTIVE, _SCREEN_OFF_LAST_INPUT
     if not IS_WIN:
-        return
-    # ES_SYSTEM_REQUIRED prevents idle sleep. Do NOT set ES_DISPLAY_REQUIRED:
-    # that flag would keep the display on and defeat Screen Off.
-    _set_execution_state(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
+        return False
+
+    # PowerSetRequest is the primary, named power request. SetThreadExecutionState
+    # is retained as a second independent, documented compatibility path.
+    power_request_ok = _start_power_request()
+    previous_state = _set_execution_state(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
+    legacy_request_ok = previous_state != 0
     _SCREEN_OFF_LAST_INPUT = _last_input_tick()
-    _SCREEN_OFF_HOLD_ACTIVE = True
+    _SCREEN_OFF_HOLD_ACTIVE = power_request_ok or legacy_request_ok
+    _power_debug(
+        f"ScreenOff hold: PowerSetRequest={power_request_ok}, "
+        f"SetThreadExecutionState={legacy_request_ok}, "
+        f"last_input={_SCREEN_OFF_LAST_INPUT}"
+    )
     try:
         ctypes.windll.user32.SendMessageW(0xFFFF, 0x0112, 0xF170, 2)
-    except Exception:
-        pass
+        _power_debug("SC_MONITORPOWER(OFF) broadcast sent")
+    except Exception as exc:
+        _power_debug(f"SC_MONITORPOWER(OFF) EXCEPTION {exc!r}")
+    return _SCREEN_OFF_HOLD_ACTIVE
 
 
 def monitor_on():
-    """Wake all displays, reset idle timers, then restore normal Windows policy."""
+    """Wake all displays, then restore normal Windows power policy."""
     if not IS_WIN:
         return
     try:
-        # One-shot request: reset both idle timers without creating a lasting hold.
         _set_execution_state(ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED)
         u32 = ctypes.windll.user32
         u32.SendMessageW(0xFFFF, 0x0112, 0xF170, -1)
         u32.mouse_event(0x0001, 1, 0, 0, 0)
         u32.mouse_event(0x0001, -1, 0, 0, 0)
-    except Exception:
-        pass
+        _power_debug("WakeScreen broadcast and pointer nudge sent")
+    except Exception as exc:
+        _power_debug(f"WakeScreen EXCEPTION {exc!r}")
     finally:
         release_system_awake_request()
 
