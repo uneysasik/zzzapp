@@ -445,6 +445,8 @@ _POWER_REQUEST_SYSTEM_REQUIRED = 1
 _POWER_REQUEST_CONTEXT_SIMPLE_STRING = 0x00000001
 _POWER_REQUEST_HANDLE = None
 _POWER_REQUEST_ACTIVE = False
+_ALARM_POWER_REQUEST_HANDLE = None
+_ALARM_POWER_REQUEST_ACTIVE = False
 _SCREEN_OFF_HOLD_ACTIVE = False
 _SCREEN_OFF_LAST_INPUT = None
 _DDC_POWER_FEATURE = 0xD6
@@ -576,6 +578,72 @@ def _clear_power_request():
             _power_debug("Power request cleared and handle closed")
     except Exception as exc:
         _power_debug(f"Power request cleanup EXCEPTION {exc!r}")
+
+
+def start_alarm_awake_request():
+    """Request that Windows keep the system awake while an alarm is pending/ringing."""
+    global _ALARM_POWER_REQUEST_HANDLE, _ALARM_POWER_REQUEST_ACTIVE
+    if not IS_WIN:
+        return False
+    if _ALARM_POWER_REQUEST_HANDLE is not None and _ALARM_POWER_REQUEST_ACTIVE:
+        return True
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        create = kernel32.PowerCreateRequest
+        create.argtypes = [ctypes.POINTER(_REASON_CONTEXT)]
+        create.restype = wintypes.HANDLE
+        set_request = kernel32.PowerSetRequest
+        set_request.argtypes = [wintypes.HANDLE, ctypes.c_int]
+        set_request.restype = wintypes.BOOL
+        context = _REASON_CONTEXT()
+        context.Version = 0
+        context.Flags = _POWER_REQUEST_CONTEXT_SIMPLE_STRING
+        context.SimpleReasonString = "Zzzapp: keep Windows awake for an active alarm"
+        handle = create(ctypes.byref(context))
+        if not handle or handle == wintypes.HANDLE(-1).value:
+            _power_debug(f"Alarm PowerCreateRequest FAILED winerr={ctypes.get_last_error()}")
+            return False
+        if not set_request(handle, _POWER_REQUEST_SYSTEM_REQUIRED):
+            error = ctypes.get_last_error()
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel32.CloseHandle.restype = wintypes.BOOL
+            kernel32.CloseHandle(handle)
+            _power_debug(f"Alarm PowerSetRequest(SystemRequired) FAILED winerr={error}")
+            return False
+        _ALARM_POWER_REQUEST_HANDLE = handle
+        _ALARM_POWER_REQUEST_ACTIVE = True
+        _power_debug("Alarm PowerSetRequest(SystemRequired) ACTIVE")
+        return True
+    except Exception as exc:
+        _power_debug(f"Alarm PowerRequest EXCEPTION {exc!r}")
+        return False
+
+
+def release_alarm_awake_request():
+    """Release the separate keep-awake request owned by the alarm."""
+    global _ALARM_POWER_REQUEST_HANDLE, _ALARM_POWER_REQUEST_ACTIVE
+    handle = _ALARM_POWER_REQUEST_HANDLE
+    _ALARM_POWER_REQUEST_HANDLE = None
+    was_active = _ALARM_POWER_REQUEST_ACTIVE
+    _ALARM_POWER_REQUEST_ACTIVE = False
+    if not IS_WIN or not handle:
+        return
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        clear = kernel32.PowerClearRequest
+        clear.argtypes = [wintypes.HANDLE, ctypes.c_int]
+        clear.restype = wintypes.BOOL
+        close = kernel32.CloseHandle
+        close.argtypes = [wintypes.HANDLE]
+        close.restype = wintypes.BOOL
+        if was_active and not clear(handle, _POWER_REQUEST_SYSTEM_REQUIRED):
+            _power_debug(f"Alarm PowerClearRequest FAILED winerr={ctypes.get_last_error()}")
+        if not close(handle):
+            _power_debug(f"Alarm CloseHandle FAILED winerr={ctypes.get_last_error()}")
+        else:
+            _power_debug("Alarm power request cleared")
+    except Exception as exc:
+        _power_debug(f"Alarm PowerRequest cleanup EXCEPTION {exc!r}")
 
 
 def _last_input_tick():
@@ -2600,15 +2668,19 @@ class Main(QWidget):
         except (TypeError, ValueError):
             self.alarm_end_epoch, self.alarm_remaining = 0.0, 0
         if self.alarm_active:
+            start_alarm_awake_request()
             self.alarm_remaining = max(0, math.ceil(self.alarm_end_epoch - time.time()))
             if self.alarm_remaining <= 0:
                 self.trigger_alarm()
             else:
                 self.alarm_timer.start()
         elif self.alarm_ringing:
+            start_alarm_awake_request()
             self.alarm_active = False
             self.alarm_paused = False
             self.start_alarm_sound()
+        else:
+            release_alarm_awake_request()
         self.update_alarm_ui()
         self.save_alarm_state()
 
@@ -2638,6 +2710,7 @@ class Main(QWidget):
         self.alarm_active = True
         self.alarm_paused = False
         self.alarm_ringing = False
+        start_alarm_awake_request()
         self.alarm_timer.start()
         self.save_alarm_state()
         self.update_alarm_ui()
@@ -2650,6 +2723,7 @@ class Main(QWidget):
         self.alarm_active = False
         self.alarm_paused = self.alarm_remaining > 0
         self.alarm_timer.stop()
+        release_alarm_awake_request()
         self.save_alarm_state()
         self.update_alarm_ui()
 
@@ -2659,6 +2733,7 @@ class Main(QWidget):
         self.alarm_end_epoch = time.time() + self.alarm_remaining
         self.alarm_active = True
         self.alarm_paused = False
+        start_alarm_awake_request()
         self.alarm_timer.start()
         self.save_alarm_state()
         self.update_alarm_ui()
@@ -2667,6 +2742,7 @@ class Main(QWidget):
         self.alarm_timer.stop()
         self.stop_alarm_sound()
         self.alarm_active = self.alarm_paused = self.alarm_ringing = False
+        release_alarm_awake_request()
         self.alarm_end_epoch = 0.0
         self.alarm_remaining = 0
         self.alarm_title = ""
@@ -2681,6 +2757,7 @@ class Main(QWidget):
         self.alarm_ringing = False
         self.alarm_paused = False
         self.alarm_active = True
+        start_alarm_awake_request()
         self.alarm_remaining = 5 * 60
         self.alarm_end_epoch = time.time() + self.alarm_remaining
         self.alarm_timer.start()
@@ -2689,6 +2766,7 @@ class Main(QWidget):
 
     def trigger_alarm(self):
         self.alarm_timer.stop()
+        start_alarm_awake_request()
         self.alarm_active = False
         self.alarm_paused = False
         self.alarm_ringing = True
@@ -3237,6 +3315,7 @@ def main():
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
     app.aboutToQuit.connect(release_system_awake_request)
+    app.aboutToQuit.connect(release_alarm_awake_request)
     hidden = "--hidden" in sys.argv
 
     sock = QLocalSocket()
