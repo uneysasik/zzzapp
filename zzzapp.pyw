@@ -2573,28 +2573,29 @@ class Main(QWidget):
 
         self.page2 = QWidget()
         page2_layout = QVBoxLayout(self.page2)
-        page2_layout.setContentsMargins(4, 2, 4, 2)
-        page2_layout.setSpacing(4)
+        # Keep the Alarm page inside the exact same fixed window as the main timer.
+        page2_layout.setContentsMargins(3, 1, 3, 1)
+        page2_layout.setSpacing(1)
         self.alarm_heading = QLabel(t("page_alarm"))
         self.alarm_heading.setAlignment(Qt.AlignCenter)
-        self.alarm_heading.setStyleSheet("color:#ffb43c;font-size:10px;font-weight:bold;letter-spacing:1px;")
+        self.alarm_heading.setStyleSheet("color:#ffb43c;font-size:9px;font-weight:bold;letter-spacing:1px;")
         page2_layout.addWidget(self.alarm_heading)
 
         self.alarm_selected_label = QLabel(t("alarm_no_selection"))
         self.alarm_selected_label.setAlignment(Qt.AlignCenter)
-        self.alarm_selected_label.setStyleSheet("color:#b6bec9;font-size:10px;font-weight:bold;")
+        self.alarm_selected_label.setStyleSheet("color:#b6bec9;font-size:9px;font-weight:bold;")
         page2_layout.addWidget(self.alarm_selected_label)
 
         self.alarm_clock_label = QLabel("--:--:--")
         self.alarm_clock_label.setAlignment(Qt.AlignCenter)
         self.alarm_clock_label.setStyleSheet(
-            "color:#ffb43c;font:bold 34px Consolas;background:#101318;"
-            "border:1px solid #343b46;border-radius:10px;padding:3px 4px;")
+            "color:#ffb43c;font:bold 30px Consolas;background:#101318;"
+            "border:1px solid #343b46;border-radius:9px;padding:0px 3px;")
+        self.alarm_clock_label.setFixedHeight(38)
         page2_layout.addWidget(self.alarm_clock_label)
 
         self.alarm_list = QListWidget()
-        self.alarm_list.setMinimumHeight(54)
-        self.alarm_list.setMaximumHeight(66)
+        self.alarm_list.setFixedHeight(42)
         self.alarm_list.setStyleSheet(
             "QListWidget{background:#101318;color:#d7dde6;border:1px solid #343b46;"
             "border-radius:8px;font-size:10px;padding:2px;}"
@@ -2611,6 +2612,7 @@ class Main(QWidget):
             "QLineEdit{background:#1d222a;color:#e7eaf0;border:1px solid #343b46;"
             "border-radius:8px;padding:5px 8px;font-size:10px;}"
             "QLineEdit:focus{border-color:#ffb43c;}")
+        self.alarm_title_edit.setFixedHeight(24)
         page2_layout.addWidget(self.alarm_title_edit)
 
         # Reuse the same tactile rotary drums as the main shutdown timer.
@@ -2627,7 +2629,7 @@ class Main(QWidget):
             if index:
                 alarm_duration_row.addWidget(colon(), 0, Qt.AlignVCenter)
             cell = QVBoxLayout()
-            cell.setSpacing(3)
+            cell.setSpacing(1)
             label = QLabel(caption)
             label.setAlignment(Qt.AlignCenter)
             label.setStyleSheet("color:#818894;font-size:8px;font-weight:bold;letter-spacing:1px;")
@@ -2647,7 +2649,7 @@ class Main(QWidget):
         for button in (self.alarm_add_btn, self.alarm_start_btn,
                        self.alarm_snooze_btn, self.alarm_stop_btn, self.alarm_delete_btn):
             button.setCursor(Qt.PointingHandCursor)
-            button.setMinimumHeight(27)
+            button.setMinimumHeight(22)
             button.setStyleSheet(
                 "QPushButton{background:#1d222a;color:#ffb43c;border:1px solid #343b46;"
                 "border-radius:7px;padding:3px 6px;font-size:9px;font-weight:bold;}"
@@ -2677,7 +2679,7 @@ class Main(QWidget):
         self.page_stack = QStackedWidget(self)
         self.page_stack.setFixedSize(292, 316)
         self.page1.setFixedSize(292, 316)
-        self.page2.setFixedSize(292, 390)
+        self.page2.setFixedSize(292, 316)
         self.page_stack.addWidget(self.page1)
         self.page_stack.addWidget(self.page2)
         self.page_stack.setCurrentIndex(0)
@@ -2724,23 +2726,8 @@ class Main(QWidget):
 
     def show_page(self, index):
         index = 1 if index else 0
-        # The alarm page needs extra vertical room for the rotary controls.
-        # Resize only that page, keeping the compact main timer unchanged.
-        bottom = self.geometry().bottom()
+        # Both pages share one fixed-size frame; switching never resizes the window.
         self.page_stack.setCurrentIndex(index)
-        self.page_stack.setFixedSize(292, 390 if index else 316)
-        self.adjustSize()
-
-        # Keep the floating window fully visible when its height changes.
-        screen = QApplication.screenAt(self.frameGeometry().center()) or QApplication.primaryScreen()
-        if screen:
-            area = screen.availableGeometry()
-            x = max(area.left(), min(self.x(), area.right() - self.width() + 1))
-            y = bottom - self.height() + 1
-            y = max(area.top(), min(y, area.bottom() - self.height() + 1))
-            self.move(x, y)
-        else:
-            self.move(self.x(), bottom - self.height() + 1)
         self.page_btn.set_mode("prev" if index else "next")
 
     def toggle_page(self):
