@@ -1471,7 +1471,7 @@ function seconds(){
   return Math.max(1,Math.ceil((t-now)/1000));
 }
 function markAct(){document.querySelectorAll('#acts .chip').forEach(b=>b.classList.toggle('on',b.dataset.a===action))}
-requestAnimationFrame(()=>requestAnimationFrame(()=>{setDur(durSaved);markAct()}));
+requestAnimationFrame(()=>requestAnimationFrame(()=>{setDur(durSaved);setAlarmDrums(60);markAct()}));
 document.querySelectorAll('.chip[data-m]').forEach(b=>b.onclick=()=>setDur(parseInt(b.dataset.m)*60));
 document.querySelectorAll('#acts .chip').forEach(b=>b.onclick=()=>{action=b.dataset.a;store('act',action);markAct()});
 $('#tdur').onclick=()=>setMode('dur');$('#tclk').onclick=()=>setMode('clk');
