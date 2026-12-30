@@ -758,6 +758,12 @@ def _ddc_set_power(value):
                                 advertised = {
                                     int(item, 16) for item in re.findall(r"[0-9A-Fa-f]{2}", match.group(1))
                                 }
+                    if value == _DDC_POWER_OFF and advertised is None:
+                        _power_debug(
+                            f"DDC VCP D6=0x{value:02X} skipped for {description!r}; "
+                            f"safe DPMS-off support could not be verified"
+                        )
+                        continue
                     if advertised is not None and value not in advertised and value != _DDC_POWER_ON:
                         _power_debug(
                             f"DDC VCP D6=0x{value:02X} skipped for {description!r}; "
@@ -2580,12 +2586,12 @@ class Main(QWidget):
         self.show_page(0)
 
     def create_alarm_sound(self):
-        if QSoundEffect is None:
-            return None
+        self.alarm_wav_path = None
         try:
             root = Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / APP
             root.mkdir(parents=True, exist_ok=True)
             path = root / "alarm.wav"
+            self.alarm_wav_path = path
             if not path.exists():
                 rate = 22050
                 tones = [(880, 0.26), (0, 0.12), (660, 0.26), (0, 0.18),
@@ -2605,12 +2611,15 @@ class Main(QWidget):
                     wav.setsampwidth(2)
                     wav.setframerate(rate)
                     wav.writeframes(frames)
+            if QSoundEffect is None:
+                return None
             sound = QSoundEffect(self)
             sound.setSource(QUrl.fromLocalFile(str(path)))
             sound.setLoopCount(QSoundEffect.Infinite)
             sound.setVolume(0.78)
             return sound
-        except Exception:
+        except Exception as exc:
+            _power_debug(f"Alarm sound creation failed: {exc!r}")
             return None
 
     def play_alarm_beep(self):
@@ -2624,22 +2633,43 @@ class Main(QWidget):
             QApplication.beep()
 
     def start_alarm_sound(self):
+        # winsound is part of Python on Windows and provides a dependable looping WAV path.
+        try:
+            import winsound
+            if self.alarm_wav_path and self.alarm_wav_path.exists():
+                winsound.PlaySound(
+                    str(self.alarm_wav_path),
+                    winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_LOOP
+                )
+                self._alarm_sound_backend = "winsound"
+                return
+        except Exception as exc:
+            _power_debug(f"winsound alarm playback failed: {exc!r}")
         if self.alarm_sound is not None:
             try:
                 self.alarm_sound.play()
+                self._alarm_sound_backend = "qt"
                 return
-            except Exception:
-                pass
+            except Exception as exc:
+                _power_debug(f"Qt alarm playback failed: {exc!r}")
+        self._alarm_sound_backend = "beep"
         self.play_alarm_beep()
         self.alarm_ring_timer.start()
 
     def stop_alarm_sound(self):
         self.alarm_ring_timer.stop()
+        if getattr(self, "_alarm_sound_backend", "") == "winsound":
+            try:
+                import winsound
+                winsound.PlaySound(None, 0)
+            except Exception:
+                pass
         if self.alarm_sound is not None:
             try:
                 self.alarm_sound.stop()
             except Exception:
                 pass
+        self._alarm_sound_backend = ""
 
     def save_alarm_state(self):
         self.s.setValue("alarm_active", self.alarm_active)
