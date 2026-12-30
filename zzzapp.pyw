@@ -206,6 +206,44 @@ STR["fr"].update({
     "keyboard_mod_hint": "Les touches de modification restent actives jusqu’à un nouveau toucher.",
 })
 
+# Alarm / reminder copy.
+STR["en"].update({
+    "page_alarm": "ALARM / REMINDER", "alarm_title_label": "Reminder",
+    "alarm_placeholder": "What should you remember? (optional)",
+    "alarm_idle": "Set a countdown", "alarm_running": "Alarm in {time}",
+    "alarm_paused": "Paused · {time}", "alarm_ringing": "TIME'S UP",
+    "alarm_start": "Start", "alarm_pause": "Pause", "alarm_resume": "Resume",
+    "alarm_stop": "Stop", "alarm_snooze": "Snooze 5m", "alarm_dismiss": "Dismiss",
+    "alarm_seconds": "Choose at least one second."
+})
+STR["tr"].update({
+    "page_alarm": "ALARM / HATIRLATICI", "alarm_title_label": "Hatırlatıcı",
+    "alarm_placeholder": "Ne hatırlatılacak? (isteğe bağlı)",
+    "alarm_idle": "Geri sayım ayarla", "alarm_running": "{time} sonra alarm",
+    "alarm_paused": "Duraklatıldı · {time}", "alarm_ringing": "SÜRE DOLDU",
+    "alarm_start": "Başlat", "alarm_pause": "Duraklat", "alarm_resume": "Devam et",
+    "alarm_stop": "Durdur", "alarm_snooze": "5 dk ertele", "alarm_dismiss": "Kapat",
+    "alarm_seconds": "En az 1 saniye seçmelisin."
+})
+STR["nl"].update({
+    "page_alarm": "ALARM / HERINNERING", "alarm_title_label": "Herinnering",
+    "alarm_placeholder": "Wat moet je onthouden? (optioneel)",
+    "alarm_idle": "Stel een aftelling in", "alarm_running": "Alarm over {time}",
+    "alarm_paused": "Gepauzeerd · {time}", "alarm_ringing": "TIJD IS OM",
+    "alarm_start": "Start", "alarm_pause": "Pauze", "alarm_resume": "Hervatten",
+    "alarm_stop": "Stop", "alarm_snooze": "5 min uitstellen", "alarm_dismiss": "Sluiten",
+    "alarm_seconds": "Kies minimaal één seconde."
+})
+STR["fr"].update({
+    "page_alarm": "ALARME / RAPPEL", "alarm_title_label": "Rappel",
+    "alarm_placeholder": "Que faut-il rappeler ? (facultatif)",
+    "alarm_idle": "Définir un compte à rebours", "alarm_running": "Alarme dans {time}",
+    "alarm_paused": "En pause · {time}", "alarm_ringing": "LE TEMPS EST ÉCOULÉ",
+    "alarm_start": "Démarrer", "alarm_pause": "Pause", "alarm_resume": "Reprendre",
+    "alarm_stop": "Arrêter", "alarm_snooze": "Reporter de 5 min", "alarm_dismiss": "Fermer",
+    "alarm_seconds": "Choisissez au moins une seconde."
+})
+
 # QR ile açılan sayfa artık fare kontrolü de sunar; bağlantının güvenlik uyarısını açıkça göster.
 STR["en"].update({
     "qr_note": "Phone and PC must share a network. A hotspot works too. Add the page to your home screen.\nThe QR code grants mouse and keyboard control. Use trusted private Wi-Fi only; the local connection is not encrypted.",
@@ -1936,44 +1974,94 @@ class Main(QWidget):
         bottom.addStretch()
         bottom.addWidget(self.mode_pill)
 
-        # Sayfa 1: orijinal zamanlayıcı. Sayfa 2: aynı ölçüde hızlı süreler.
+        # Page 1: main timer with compact quick presets. Page 2: independent alarm/reminder.
         self.page1 = QWidget()
         page1_layout = QVBoxLayout(self.page1)
-        page1_layout.setContentsMargins(0, 0, 0, 0)
-        page1_layout.setSpacing(6)
+        page1_layout.setContentsMargins(2, 2, 2, 2)
+        page1_layout.setSpacing(5)
         page1_layout.addLayout(row)
         page1_layout.addLayout(bottom)
 
-        self.page2 = QWidget()
-        self.page2.setFixedSize(242, 168)
-        page2_layout = QVBoxLayout(self.page2)
-        page2_layout.setContentsMargins(10, 8, 10, 8)
-        page2_layout.setSpacing(7)
-        page2_layout.addStretch()
         self.quick_title = QLabel()
         self.quick_title.setAlignment(Qt.AlignCenter)
-        self.quick_title.setStyleSheet("color:#818894;font-size:10px;font-weight:bold;letter-spacing:1px;")
-        page2_layout.addWidget(self.quick_title)
+        self.quick_title.setStyleSheet("color:#818894;font-size:9px;font-weight:bold;letter-spacing:1px;")
+        page1_layout.addWidget(self.quick_title)
         quick_grid = QGridLayout()
         quick_grid.setContentsMargins(0, 0, 0, 0)
-        quick_grid.setSpacing(8)
+        quick_grid.setHorizontalSpacing(7)
+        quick_grid.setVerticalSpacing(5)
         self.quick_buttons = []
         for i in range(4):
             q = QPushButton()
-            q.setFixedSize(100, 38)
+            q.setFixedSize(108, 29)
             q.setCursor(Qt.PointingHandCursor)
             q.setStyleSheet("QPushButton{background:#1d222a;color:#ffb43c;border:1px solid #343b46;"
-                            "border-radius:9px;font-size:12px;font-weight:bold;}"
+                            "border-radius:8px;font-size:11px;font-weight:bold;padding:2px 6px;}"
                             "QPushButton:hover{border-color:#ffb43c;background:#252b34;}"
                             "QPushButton:pressed{background:#ffb43c22;}")
             q.clicked.connect(lambda _=False, idx=i: self.quick_action(idx))
             self.quick_buttons.append(q)
             quick_grid.addWidget(q, i // 2, i % 2)
-        page2_layout.addLayout(quick_grid)
-        page2_layout.addStretch()
+        page1_layout.addLayout(quick_grid)
+
+        self.page2 = QWidget()
+        page2_layout = QVBoxLayout(self.page2)
+        page2_layout.setContentsMargins(4, 2, 4, 2)
+        page2_layout.setSpacing(5)
+        self.alarm_heading = QLabel(t("page_alarm"))
+        self.alarm_heading.setAlignment(Qt.AlignCenter)
+        self.alarm_heading.setStyleSheet("color:#ffb43c;font-size:10px;font-weight:bold;letter-spacing:1px;")
+        page2_layout.addWidget(self.alarm_heading)
+
+        self.alarm_hours, self.alarm_minutes, self.alarm_seconds = Drum(99), Drum(59), Drum(59)
+        self.alarm_minutes.set_value(1)
+        alarm_row = QHBoxLayout()
+        alarm_row.setSpacing(4)
+        alarm_row.addStretch(1)
+        alarm_row.addWidget(self.alarm_hours)
+        alarm_row.addWidget(colon())
+        alarm_row.addWidget(self.alarm_minutes)
+        alarm_row.addWidget(colon())
+        alarm_row.addWidget(self.alarm_seconds)
+        alarm_row.addStretch(1)
+        page2_layout.addLayout(alarm_row)
+
+        self.alarm_title_edit = QLineEdit()
+        self.alarm_title_edit.setMaxLength(80)
+        self.alarm_title_edit.setPlaceholderText(t("alarm_placeholder"))
+        self.alarm_title_edit.setClearButtonEnabled(True)
+        self.alarm_title_edit.setStyleSheet(
+            "QLineEdit{background:#1d222a;color:#e7eaf0;border:1px solid #343b46;"
+            "border-radius:8px;padding:7px 9px;font-size:11px;}"
+            "QLineEdit:focus{border-color:#ffb43c;}")
+        page2_layout.addWidget(self.alarm_title_edit)
+
+        self.alarm_status_label = QLabel(t("alarm_idle"))
+        self.alarm_status_label.setAlignment(Qt.AlignCenter)
+        self.alarm_status_label.setStyleSheet("color:#9aa2ad;font-size:10px;")
+        page2_layout.addWidget(self.alarm_status_label)
+
+        alarm_controls = QHBoxLayout()
+        alarm_controls.setSpacing(6)
+        self.alarm_start_btn = QPushButton(t("alarm_start"))
+        self.alarm_snooze_btn = QPushButton(t("alarm_snooze"))
+        self.alarm_stop_btn = QPushButton(t("alarm_stop"))
+        for button in (self.alarm_start_btn, self.alarm_snooze_btn, self.alarm_stop_btn):
+            button.setCursor(Qt.PointingHandCursor)
+            button.setMinimumHeight(30)
+            button.setStyleSheet(
+                "QPushButton{background:#1d222a;color:#ffb43c;border:1px solid #343b46;"
+                "border-radius:8px;padding:4px 7px;font-size:10px;font-weight:bold;}"
+                "QPushButton:hover{border-color:#ffb43c;background:#252b34;}"
+                "QPushButton:pressed{background:#ffb43c22;}")
+            alarm_controls.addWidget(button)
+        self.alarm_snooze_btn.setVisible(False)
+        page2_layout.addLayout(alarm_controls)
 
         self.page_stack = QStackedWidget(self)
-        self.page_stack.setFixedSize(242, 168)
+        self.page_stack.setFixedSize(252, 274)
+        self.page1.setFixedSize(252, 274)
+        self.page2.setFixedSize(252, 274)
         self.page_stack.addWidget(self.page1)
         self.page_stack.addWidget(self.page2)
         self.page_stack.setCurrentIndex(0)
@@ -1989,12 +2077,32 @@ class Main(QWidget):
         self.timer = QTimer(self)
         self.timer.setInterval(250)
         self.timer.timeout.connect(self.tick)
+
+        self.alarm_active = False
+        self.alarm_paused = False
+        self.alarm_ringing = False
+        self.alarm_end_epoch = 0.0
+        self.alarm_remaining = 0
+        self.alarm_title = ""
+        self.alarm_timer = QTimer(self)
+        self.alarm_timer.setInterval(250)
+        self.alarm_timer.timeout.connect(self.alarm_tick)
+        self.alarm_ring_timer = QTimer(self)
+        self.alarm_ring_timer.setInterval(1600)
+        self.alarm_ring_timer.timeout.connect(self.play_alarm_beep)
+        self.alarm_sound = self.create_alarm_sound()
+
+        self.alarm_start_btn.clicked.connect(self.toggle_alarm)
+        self.alarm_snooze_btn.clicked.connect(self.snooze_alarm)
+        self.alarm_stop_btn.clicked.connect(self.stop_alarm)
+
         self.wd = QTimer(self)               # uyku/hazırda bekletmeden dönüşü yakalar
         self.wd.setInterval(2000)
         self.wd.timeout.connect(self.watchdog)
         self.wd.start()
 
         self.setup_tray()
+        self.restore_alarm()
 
         pos = self.s.value("pos")
         if pos:
@@ -2046,6 +2154,228 @@ class Main(QWidget):
         self.ds.set_value(0)
         self.dur_saved = (self.dh.value, self.dm.value, self.ds.value)
         self.show_page(0)
+
+    def create_alarm_sound(self):
+        if QSoundEffect is None:
+            return None
+        try:
+            root = Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / APP
+            root.mkdir(parents=True, exist_ok=True)
+            path = root / "alarm.wav"
+            if not path.exists():
+                rate = 22050
+                tones = [(880, 0.26), (0, 0.12), (660, 0.26), (0, 0.18),
+                         (880, 0.26), (0, 0.12), (660, 0.26), (0, 0.42)]
+                frames = bytearray()
+                for freq, duration in tones:
+                    count = int(rate * duration)
+                    for n in range(count):
+                        if freq:
+                            edge = min(1.0, n / 220, (count - n) / 220)
+                            sample = int(10500 * max(0.0, edge) * math.sin(2 * math.pi * freq * n / rate))
+                        else:
+                            sample = 0
+                        frames.extend(struct.pack("<h", sample))
+                with wave.open(str(path), "wb") as wav:
+                    wav.setnchannels(1)
+                    wav.setsampwidth(2)
+                    wav.setframerate(rate)
+                    wav.writeframes(frames)
+            sound = QSoundEffect(self)
+            sound.setSource(QUrl.fromLocalFile(str(path)))
+            sound.setLoopCount(QSoundEffect.Infinite)
+            sound.setVolume(0.78)
+            return sound
+        except Exception:
+            return None
+
+    def play_alarm_beep(self):
+        if not self.alarm_ringing:
+            self.alarm_ring_timer.stop()
+            return
+        try:
+            import winsound
+            winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
+        except Exception:
+            QApplication.beep()
+
+    def start_alarm_sound(self):
+        if self.alarm_sound is not None:
+            try:
+                self.alarm_sound.play()
+                return
+            except Exception:
+                pass
+        self.play_alarm_beep()
+        self.alarm_ring_timer.start()
+
+    def stop_alarm_sound(self):
+        self.alarm_ring_timer.stop()
+        if self.alarm_sound is not None:
+            try:
+                self.alarm_sound.stop()
+            except Exception:
+                pass
+
+    def save_alarm_state(self):
+        self.s.setValue("alarm_active", self.alarm_active)
+        self.s.setValue("alarm_paused", self.alarm_paused)
+        self.s.setValue("alarm_ringing", self.alarm_ringing)
+        self.s.setValue("alarm_end_epoch", self.alarm_end_epoch)
+        self.s.setValue("alarm_remaining", self.alarm_remaining)
+        self.s.setValue("alarm_title", self.alarm_title)
+        self.s.sync()
+        SHARED.set_alarm(self.alarm_active, self.alarm_paused, self.alarm_ringing,
+                         self.alarm_end_epoch, self.alarm_remaining, self.alarm_title)
+
+    def update_alarm_ui(self):
+        if not hasattr(self, "alarm_status_label"):
+            return
+        remaining = max(0, math.ceil(self.alarm_end_epoch - time.time())) if self.alarm_active else self.alarm_remaining
+        clock = f"{remaining // 3600:02d}:{(remaining % 3600) // 60:02d}:{remaining % 60:02d}"
+        if self.alarm_ringing:
+            label = (self.alarm_title + " — " if self.alarm_title else "") + t("alarm_ringing")
+            self.alarm_start_btn.setText(t("alarm_dismiss"))
+            self.alarm_snooze_btn.setVisible(True)
+        elif self.alarm_active:
+            label = t("alarm_running", time=clock)
+            self.alarm_start_btn.setText(t("alarm_pause"))
+            self.alarm_snooze_btn.setVisible(False)
+        elif self.alarm_paused:
+            label = t("alarm_paused", time=clock)
+            self.alarm_start_btn.setText(t("alarm_resume"))
+            self.alarm_snooze_btn.setVisible(False)
+        else:
+            label = self.alarm_title or t("alarm_idle")
+            self.alarm_start_btn.setText(t("alarm_start"))
+            self.alarm_snooze_btn.setVisible(False)
+        self.alarm_status_label.setText(label)
+        self.alarm_title_edit.setEnabled(not self.alarm_active and not self.alarm_ringing)
+
+    def restore_alarm(self):
+        self.alarm_title = str(self.s.value("alarm_title", "") or "")[:80]
+        self.alarm_title_edit.setText(self.alarm_title)
+        self.alarm_paused = self.s.value("alarm_paused", False, type=bool)
+        self.alarm_ringing = self.s.value("alarm_ringing", False, type=bool)
+        self.alarm_active = self.s.value("alarm_active", False, type=bool)
+        try:
+            self.alarm_end_epoch = float(self.s.value("alarm_end_epoch", 0) or 0)
+            self.alarm_remaining = max(0, int(self.s.value("alarm_remaining", 0) or 0))
+        except (TypeError, ValueError):
+            self.alarm_end_epoch, self.alarm_remaining = 0.0, 0
+        if self.alarm_active:
+            self.alarm_remaining = max(0, math.ceil(self.alarm_end_epoch - time.time()))
+            if self.alarm_remaining <= 0:
+                self.trigger_alarm()
+            else:
+                self.alarm_timer.start()
+        elif self.alarm_ringing:
+            self.alarm_active = False
+            self.alarm_paused = False
+            self.start_alarm_sound()
+        self.update_alarm_ui()
+        self.save_alarm_state()
+
+    def alarm_total_from_drums(self):
+        return self.alarm_hours.value * 3600 + self.alarm_minutes.value * 60 + self.alarm_seconds.value
+
+    def toggle_alarm(self):
+        if self.alarm_ringing:
+            self.stop_alarm()
+        elif self.alarm_active:
+            self.pause_alarm()
+        elif self.alarm_paused:
+            self.resume_alarm()
+        else:
+            self.start_alarm()
+
+    def start_alarm(self, total=None, title=None):
+        total = self.alarm_total_from_drums() if total is None else int(total)
+        if total < 1:
+            self.alarm_status_label.setText(t("alarm_seconds"))
+            return False
+        self.stop_alarm_sound()
+        self.alarm_title = (self.alarm_title_edit.text() if title is None else str(title))[:80].strip()
+        self.alarm_title_edit.setText(self.alarm_title)
+        self.alarm_remaining = total
+        self.alarm_end_epoch = time.time() + total
+        self.alarm_active = True
+        self.alarm_paused = False
+        self.alarm_ringing = False
+        self.alarm_timer.start()
+        self.save_alarm_state()
+        self.update_alarm_ui()
+        return True
+
+    def pause_alarm(self):
+        if not self.alarm_active:
+            return
+        self.alarm_remaining = max(0, math.ceil(self.alarm_end_epoch - time.time()))
+        self.alarm_active = False
+        self.alarm_paused = self.alarm_remaining > 0
+        self.alarm_timer.stop()
+        self.save_alarm_state()
+        self.update_alarm_ui()
+
+    def resume_alarm(self):
+        if not self.alarm_paused or self.alarm_remaining <= 0:
+            return self.start_alarm()
+        self.alarm_end_epoch = time.time() + self.alarm_remaining
+        self.alarm_active = True
+        self.alarm_paused = False
+        self.alarm_timer.start()
+        self.save_alarm_state()
+        self.update_alarm_ui()
+
+    def stop_alarm(self):
+        self.alarm_timer.stop()
+        self.stop_alarm_sound()
+        self.alarm_active = self.alarm_paused = self.alarm_ringing = False
+        self.alarm_end_epoch = 0.0
+        self.alarm_remaining = 0
+        self.alarm_title = ""
+        self.alarm_title_edit.clear()
+        self.save_alarm_state()
+        self.update_alarm_ui()
+
+    def snooze_alarm(self):
+        if not self.alarm_ringing:
+            return
+        self.stop_alarm_sound()
+        self.alarm_ringing = False
+        self.alarm_paused = False
+        self.alarm_active = True
+        self.alarm_remaining = 5 * 60
+        self.alarm_end_epoch = time.time() + self.alarm_remaining
+        self.alarm_timer.start()
+        self.save_alarm_state()
+        self.update_alarm_ui()
+
+    def trigger_alarm(self):
+        self.alarm_timer.stop()
+        self.alarm_active = False
+        self.alarm_paused = False
+        self.alarm_ringing = True
+        self.alarm_remaining = 0
+        self.save_alarm_state()
+        self.start_alarm_sound()
+        title = self.alarm_title or t("page_alarm")
+        self.tray.showMessage(APP, f"{title} — {t('alarm_ringing')}",
+                              QSystemTrayIcon.Critical, 10000)
+        self.bring_front()
+        self.show_page(1)
+        self.update_alarm_ui()
+
+    def alarm_tick(self):
+        if not self.alarm_active:
+            self.alarm_timer.stop()
+            return
+        self.alarm_remaining = max(0, math.ceil(self.alarm_end_epoch - time.time()))
+        if self.alarm_remaining <= 0:
+            self.trigger_alarm()
+        else:
+            self.update_alarm_ui()
+            self.save_alarm_state()
 
 
     def set_action(self, a):
