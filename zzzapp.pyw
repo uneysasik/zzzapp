@@ -2586,16 +2586,8 @@ class Main(QWidget):
         self.alarm_selected_label.setStyleSheet("color:#b6bec9;font-size:9px;font-weight:bold;")
         page2_layout.addWidget(self.alarm_selected_label)
 
-        self.alarm_clock_label = QLabel("--:--:--")
-        self.alarm_clock_label.setAlignment(Qt.AlignCenter)
-        self.alarm_clock_label.setStyleSheet(
-            "color:#ffb43c;font:bold 30px Consolas;background:#101318;"
-            "border:1px solid #343b46;border-radius:9px;padding:0px 3px;")
-        self.alarm_clock_label.setFixedHeight(38)
-        page2_layout.addWidget(self.alarm_clock_label)
-
         self.alarm_list = QListWidget()
-        self.alarm_list.setFixedHeight(50)
+        self.alarm_list.setFixedHeight(72)
         self.alarm_list.setStyleSheet(
             "QListWidget{background:#101318;color:#d7dde6;border:1px solid #343b46;"
             "border-radius:8px;font-size:10px;padding:2px;}"
@@ -2922,16 +2914,20 @@ class Main(QWidget):
     def _refresh_alarm_list(self):
         if not hasattr(self, "alarm_list"):
             return
-        selected_id = self.selected_alarm_id
+        new_id = "__new_reminder__"
         existing = {}
         for index in range(self.alarm_list.count()):
             item = self.alarm_list.item(index)
             existing[str(item.data(Qt.UserRole) or "")] = item
-        wanted_ids = [a["id"] for a in self.alarms]
+        wanted_ids = [new_id] + [a["id"] for a in self.alarms]
         if list(existing) != wanted_ids:
             self.alarm_list.blockSignals(True)
             self.alarm_list.clear()
             existing = {}
+            new_item = QListWidgetItem(t("alarm_new"))
+            new_item.setData(Qt.UserRole, new_id)
+            self.alarm_list.addItem(new_item)
+            existing[new_id] = new_item
             for alarm in self.alarms:
                 item = QListWidgetItem()
                 item.setData(Qt.UserRole, alarm["id"])
@@ -2940,7 +2936,7 @@ class Main(QWidget):
             self.alarm_list.blockSignals(False)
 
         self.alarm_list.blockSignals(True)
-        selected_item = None
+        selected_item = existing.get(self.selected_alarm_id or new_id)
         for alarm in self.alarms:
             item = existing.get(alarm["id"])
             if item is None:
@@ -2951,12 +2947,8 @@ class Main(QWidget):
             item.setText(
                 f"{title}  ·  {clock}  ·  {self._alarm_state_label(alarm['state'])}"
             )
-            if alarm["id"] == selected_id:
-                selected_item = item
         if selected_item and self.alarm_list.currentItem() is not selected_item:
             self.alarm_list.setCurrentItem(selected_item)
-        elif selected_item is None:
-            self.alarm_list.setCurrentRow(-1)
         self.alarm_list.blockSignals(False)
 
     def select_alarm(self, alarm_id, load_form=True):
@@ -2966,15 +2958,18 @@ class Main(QWidget):
         alarm = self._selected_alarm()
         if load_form and alarm:
             self.alarm_title_edit.setText(alarm["title"])
-            duration = max(1, int(alarm["duration"]))
-            self.alarm_dh.set_value(min(99, duration // 3600))
-            self.alarm_dm.set_value((duration % 3600) // 60)
-            self.alarm_ds.set_value(duration % 60)
+            remaining = self._alarm_remaining(alarm)
+            self.alarm_dh.set_value(min(99, remaining // 3600))
+            self.alarm_dm.set_value((remaining % 3600) // 60)
+            self.alarm_ds.set_value(remaining % 60)
         elif load_form and not alarm:
             self.alarm_title_edit.clear()
             self.alarm_dh.set_value(0)
             self.alarm_dm.set_value(1)
             self.alarm_ds.set_value(0)
+        for drum in (self.alarm_dh, self.alarm_dm, self.alarm_ds):
+            drum.locked = alarm is not None
+        self.alarm_title_edit.setEnabled(alarm is None)
         self._refresh_alarm_list()
         self.update_alarm_ui()
         self.s.setValue("selected_alarm_id", self.selected_alarm_id or "")
@@ -2985,8 +2980,11 @@ class Main(QWidget):
         if not current:
             return
         alarm_id = str(current.data(Qt.UserRole) or "")
-        if alarm_id and alarm_id != self.selected_alarm_id:
-            self.select_alarm(alarm_id)
+        if alarm_id == "__new_reminder__":
+            if self.selected_alarm_id is not None:
+                self.select_alarm(None, load_form=True)
+        elif alarm_id and alarm_id != self.selected_alarm_id:
+            self.select_alarm(alarm_id, load_form=True)
 
     def alarm_total_from_drums(self):
         return (self.alarm_dh.value * 3600
@@ -3069,14 +3067,17 @@ class Main(QWidget):
         self.save_alarm_state()
 
     def update_alarm_ui(self):
-        if not hasattr(self, "alarm_clock_label"):
+        if not hasattr(self, "alarm_dh"):
             return
         alarm = self._selected_alarm()
         if not alarm:
-            self.alarm_selected_label.setText(t("alarm_no_selection"))
-            self.alarm_clock_label.setText("--:--:--")
+            self.alarm_selected_label.setText(t("alarm_new"))
             self.alarm_start_btn.setText(t("alarm_start"))
             self.alarm_start_btn.setEnabled(False)
+            self.alarm_add_btn.setEnabled(True)
+            self.alarm_title_edit.setEnabled(True)
+            for drum in (self.alarm_dh, self.alarm_dm, self.alarm_ds):
+                drum.locked = False
             self.alarm_snooze_btn.setVisible(False)
             self.alarm_stop_btn.setVisible(False)
             self.alarm_delete_btn.setEnabled(False)
@@ -3085,9 +3086,15 @@ class Main(QWidget):
             return
 
         remaining = self._alarm_remaining(alarm)
-        clock = f"{remaining // 3600:02d}:{(remaining % 3600) // 60:02d}:{remaining % 60:02d}"
+        # The rotary drums themselves are the live countdown display.
+        self.alarm_dh.set_value(min(99, remaining // 3600), animate=True)
+        self.alarm_dm.set_value((remaining % 3600) // 60, animate=True)
+        self.alarm_ds.set_value(remaining % 60, animate=True)
+        for drum in (self.alarm_dh, self.alarm_dm, self.alarm_ds):
+            drum.locked = True
+        self.alarm_title_edit.setEnabled(False)
+        self.alarm_add_btn.setEnabled(False)
         self.alarm_selected_label.setText(alarm["title"] or t("alarm_placeholder"))
-        self.alarm_clock_label.setText(clock)
         state = alarm["state"]
         if state == "ringing":
             self.alarm_start_btn.setText(t("alarm_dismiss"))
@@ -3240,7 +3247,7 @@ class Main(QWidget):
         title = alarm["title"] or t("page_alarm")
         self.tray.showMessage(APP, f"{title} — {t('alarm_ringing')}",
                               QSystemTrayIcon.Critical, 10000)
-        # Bring the reminder that just expired into the large countdown view,
+        # Select the reminder that just expired so its zeroed rotary drums are shown,
         # even when another reminder was selected previously.
         self.select_alarm(alarm["id"], load_form=True)
         self.bring_front()
