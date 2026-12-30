@@ -2595,7 +2595,7 @@ class Main(QWidget):
         page2_layout.addWidget(self.alarm_clock_label)
 
         self.alarm_list = QListWidget()
-        self.alarm_list.setFixedHeight(42)
+        self.alarm_list.setFixedHeight(50)
         self.alarm_list.setStyleSheet(
             "QListWidget{background:#101318;color:#d7dde6;border:1px solid #343b46;"
             "border-radius:8px;font-size:10px;padding:2px;}"
