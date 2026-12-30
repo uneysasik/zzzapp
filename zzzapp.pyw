@@ -3166,9 +3166,12 @@ class Main(QWidget):
             return
         alarm["remaining"] = self._alarm_remaining(alarm)
         alarm["end_epoch"] = 0.0
-        alarm["state"] = "paused" if alarm["remaining"] > 0 else "ringing"
-        if alarm["state"] == "ringing":
-            self._sync_alarm_sound()
+        if alarm["remaining"] <= 0:
+            self.trigger_alarm(alarm)
+            self.save_alarm_state()
+            self.update_alarm_ui()
+            return
+        alarm["state"] = "paused"
         if not any(a["state"] == "running" for a in self.alarms):
             self.alarm_timer.stop()
         self._sync_alarm_power_request()
