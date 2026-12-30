@@ -244,6 +244,27 @@ STR["fr"].update({
     "alarm_seconds": "Choisissez au moins une seconde."
 })
 
+STR["en"].update({
+    "screen_off_failed": "No DDC/CI monitor accepted the power-off command.",
+    "screen_wake_failed": "No DDC/CI monitor accepted the wake command.",
+    "screen_off_sent": "Screen-off command sent to {count} monitor(s)."
+})
+STR["tr"].update({
+    "screen_off_failed": "DDC/CI üzerinden ekran kapatma komutunu kabul eden monitör bulunamadı.",
+    "screen_wake_failed": "DDC/CI üzerinden uyandırma komutunu kabul eden monitör bulunamadı.",
+    "screen_off_sent": "{count} monitöre ekran kapatma komutu gönderildi."
+})
+STR["nl"].update({
+    "screen_off_failed": "Geen DDC/CI-monitor heeft het uitschakelcommando geaccepteerd.",
+    "screen_wake_failed": "Geen DDC/CI-monitor heeft het wekcommando geaccepteerd.",
+    "screen_off_sent": "Uitschakelcommando verzonden naar {count} monitor(en)."
+})
+STR["fr"].update({
+    "screen_off_failed": "Aucun écran DDC/CI n’a accepté la commande d’arrêt.",
+    "screen_wake_failed": "Aucun écran DDC/CI n’a accepté la commande de réveil.",
+    "screen_off_sent": "Commande d’arrêt envoyée à {count} écran(s)."
+})
+
 # QR ile açılan sayfa artık fare kontrolü de sunar; bağlantının güvenlik uyarısını açıkça göster.
 STR["en"].update({
     "qr_note": "Phone and PC must share a network. A hotspot works too. Add the page to your home screen.\nThe QR code grants mouse and keyboard control. Use trusted private Wi-Fi only; the local connection is not encrypted.",
@@ -2415,7 +2436,6 @@ class Main(QWidget):
             self.trigger_alarm()
         else:
             self.update_alarm_ui()
-            self.save_alarm_state()
 
 
     def set_action(self, a):
@@ -2526,10 +2546,19 @@ class Main(QWidget):
             QDesktopServices.openUrl(QUrl(COFFEE_URL))
 
     def wake_screen(self):
-        monitor_on()
+        count = monitor_on()
+        if count <= 0:
+            self.tray.showMessage(APP, t("screen_wake_failed"),
+                                  QSystemTrayIcon.Warning, 5000)
 
     def screen_off_now(self):
-        monitor_off()
+        count = monitor_off()
+        if count <= 0:
+            self.tray.showMessage(APP, t("screen_off_failed"),
+                                  QSystemTrayIcon.Warning, 5000)
+        else:
+            self.tray.showMessage(APP, t("screen_off_sent", count=count),
+                                  QSystemTrayIcon.Information, 3000)
 
     def mouse_move(self, dx, dy):
         if not IS_WIN or (not dx and not dy):
@@ -2670,6 +2699,10 @@ class Main(QWidget):
         self.dm.set_value((total % 3600) // 60)
         self.ds.set_value(total % 60)
         self.begin(total)
+
+    def remote_alarm_start(self, total, title):
+        self.show_page(1)
+        self.start_alarm(total, title)
 
     # ---- mantık
     def compute_total(self):
@@ -2972,6 +3005,10 @@ def main():
         bridge.mouse_scroll.connect(w.mouse_scroll)
         bridge.keyboard_text.connect(w.keyboard_text)
         bridge.keyboard_key.connect(w.keyboard_key)
+        bridge.alarm_start_req.connect(w.remote_alarm_start)
+        bridge.alarm_toggle_req.connect(w.toggle_alarm)
+        bridge.alarm_stop_req.connect(w.stop_alarm)
+        bridge.alarm_snooze_req.connect(w.snooze_alarm)
         bridge.update_found.connect(w.on_update)
     except Exception:
         pass
