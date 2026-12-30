@@ -1655,32 +1655,27 @@ document.documentElement.dataset.zzzappMobileReady='true';
 
 
 def render_page():
-    # HTML text and JavaScript string literals need different escaping.
-    # A translated label may contain apostrophes, quotes or line breaks.
-    # JSON string literals are valid JavaScript string literals, so serialize
-    # every placeholder inside the script instead of interpolating raw text.
-    head, marker, remainder = PAGE.partition("<script>")
-    if not marker:
-        return re.sub(r"\{\{(\w+)\}\}", lambda m: t(m.group(1)), PAGE).replace('lang="en"', f'lang="{LANG}"')
-    script, end_marker, tail = remainder.partition("</script>")
-    if not end_marker:
-        return re.sub(r"\{\{(\w+)\}\}", lambda m: t(m.group(1)), PAGE).replace('lang="en"', f'lang="{LANG}"')
+    # Render every inline script independently. The phone page has a small
+    # diagnostic bootstrap script before the main application script.
+    # Processing only the first <script> block would leave {{...}} tokens in
+    # the main script and make the whole mobile UI appear frozen.
+    def render_script(match):
+        script = match.group(2)
+        script = re.sub(
+            r"""(['"])\{\{(\w+)\}\}\1""",
+            lambda m: json.dumps(t(m.group(2)), ensure_ascii=False),
+            script
+        )
+        script = re.sub(
+            r"\{\{(\w+)\}\}",
+            lambda m: json.dumps(t(m.group(1)), ensure_ascii=False),
+            script
+        )
+        return match.group(1) + script + match.group(3)
 
-    # Replace quoted placeholders first, removing their surrounding quotes.
-    script = re.sub(
-        r"""(['"])\{\{(\w+)\}\}\1""",
-        lambda m: json.dumps(t(m.group(2)), ensure_ascii=False),
-        script
-    )
-    # Also handle placeholders deliberately written as unquoted JS expressions.
-    script = re.sub(
-        r"\{\{(\w+)\}\}",
-        lambda m: json.dumps(t(m.group(1)), ensure_ascii=False),
-        script
-    )
-    head = re.sub(r"\{\{(\w+)\}\}", lambda m: t(m.group(1)), head)
-    tail = re.sub(r"\{\{(\w+)\}\}", lambda m: t(m.group(1)), tail)
-    return (head + "<script>" + script + "</script>" + tail).replace('lang="en"', f'lang="{LANG}"')
+    rendered = re.sub(r"(<script>)([\s\S]*?)(</script>)", render_script, PAGE)
+    rendered = re.sub(r"\{\{(\w+)\}\}", lambda m: t(m.group(1)), rendered)
+    return rendered.replace('lang="en"', f'lang="{LANG}"')
 
 def make_handler(token, bridge, page):
     prefix = f"/{token}/"
