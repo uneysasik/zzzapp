@@ -2613,32 +2613,26 @@ class Main(QWidget):
             "QLineEdit:focus{border-color:#ffb43c;}")
         page2_layout.addWidget(self.alarm_title_edit)
 
+        # Reuse the same tactile rotary drums as the main shutdown timer.
+        self.alarm_dh, self.alarm_dm, self.alarm_ds = Drum(99), Drum(59), Drum(59)
+        self.alarm_dm.set_value(1)
         alarm_duration_row = QHBoxLayout()
-        alarm_duration_row.setSpacing(5)
-        self.alarm_hours = QSpinBox()
-        self.alarm_minutes = QSpinBox()
-        self.alarm_seconds = QSpinBox()
-        for spin, maximum, value, caption in (
-            (self.alarm_hours, 99, 0, "HH"),
-            (self.alarm_minutes, 59, 1, "MM"),
-            (self.alarm_seconds, 59, 0, "SS"),
-        ):
-            spin.setRange(0, maximum)
-            spin.setValue(value)
-            spin.setFixedSize(58, 25)
-            spin.setAlignment(Qt.AlignCenter)
-            spin.setStyleSheet(
-                "QSpinBox{background:#101318;color:#ffb43c;border:1px solid #343b46;"
-                "border-radius:6px;padding:2px;font:bold 12px Consolas;}"
-                "QSpinBox:focus{border-color:#ffb43c;}")
+        alarm_duration_row.setSpacing(4)
+        alarm_duration_row.addStretch(1)
+        for index, (drum, caption) in enumerate((
+            (self.alarm_dh, "HH"),
+            (self.alarm_dm, "MM"),
+            (self.alarm_ds, "SS"),
+        )):
+            if index:
+                alarm_duration_row.addWidget(colon(), 0, Qt.AlignVCenter)
             cell = QVBoxLayout()
-            cell.setSpacing(1)
+            cell.setSpacing(3)
             label = QLabel(caption)
             label.setAlignment(Qt.AlignCenter)
-            label.setStyleSheet("color:#818894;font-size:8px;")
+            label.setStyleSheet("color:#818894;font-size:8px;font-weight:bold;letter-spacing:1px;")
             cell.addWidget(label)
-            cell.addWidget(spin)
-            alarm_duration_row.addStretch(1)
+            cell.addWidget(drum, 0, Qt.AlignCenter)
             alarm_duration_row.addLayout(cell)
         alarm_duration_row.addStretch(1)
         page2_layout.addLayout(alarm_duration_row)
@@ -2683,7 +2677,7 @@ class Main(QWidget):
         self.page_stack = QStackedWidget(self)
         self.page_stack.setFixedSize(292, 316)
         self.page1.setFixedSize(292, 316)
-        self.page2.setFixedSize(292, 316)
+        self.page2.setFixedSize(292, 390)
         self.page_stack.addWidget(self.page1)
         self.page_stack.addWidget(self.page2)
         self.page_stack.setCurrentIndex(0)
@@ -2730,7 +2724,23 @@ class Main(QWidget):
 
     def show_page(self, index):
         index = 1 if index else 0
+        # The alarm page needs extra vertical room for the rotary controls.
+        # Resize only that page, keeping the compact main timer unchanged.
+        bottom = self.geometry().bottom()
         self.page_stack.setCurrentIndex(index)
+        self.page_stack.setFixedSize(292, 390 if index else 316)
+        self.adjustSize()
+
+        # Keep the floating window fully visible when its height changes.
+        screen = QApplication.screenAt(self.frameGeometry().center()) or QApplication.primaryScreen()
+        if screen:
+            area = screen.availableGeometry()
+            x = max(area.left(), min(self.x(), area.right() - self.width() + 1))
+            y = bottom - self.height() + 1
+            y = max(area.top(), min(y, area.bottom() - self.height() + 1))
+            self.move(x, y)
+        else:
+            self.move(self.x(), bottom - self.height() + 1)
         self.page_btn.set_mode("prev" if index else "next")
 
     def toggle_page(self):
@@ -2970,14 +2980,14 @@ class Main(QWidget):
         if load_form and alarm:
             self.alarm_title_edit.setText(alarm["title"])
             duration = max(1, int(alarm["duration"]))
-            self.alarm_hours.setValue(min(99, duration // 3600))
-            self.alarm_minutes.setValue((duration % 3600) // 60)
-            self.alarm_seconds.setValue(duration % 60)
+            self.alarm_dh.set_value(min(99, duration // 3600))
+            self.alarm_dm.set_value((duration % 3600) // 60)
+            self.alarm_ds.set_value(duration % 60)
         elif load_form and not alarm:
             self.alarm_title_edit.clear()
-            self.alarm_hours.setValue(0)
-            self.alarm_minutes.setValue(1)
-            self.alarm_seconds.setValue(0)
+            self.alarm_dh.set_value(0)
+            self.alarm_dm.set_value(1)
+            self.alarm_ds.set_value(0)
         self._refresh_alarm_list()
         self.update_alarm_ui()
         self.s.setValue("selected_alarm_id", self.selected_alarm_id or "")
@@ -2992,9 +3002,9 @@ class Main(QWidget):
             self.select_alarm(alarm_id)
 
     def alarm_total_from_drums(self):
-        return (self.alarm_hours.value() * 3600
-                + self.alarm_minutes.value() * 60
-                + self.alarm_seconds.value())
+        return (self.alarm_dh.value * 3600
+                + self.alarm_dm.value * 60
+                + self.alarm_ds.value)
 
     def add_alarm_from_form(self):
         total = self.alarm_total_from_drums()
