@@ -45,7 +45,7 @@ except Exception:
     QSoundEffect = None
 
 APP = "Zzzapp"
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 # Güncelleme denetimi için latest.json adresi (https). Boşsa özellik kapalı kalır.
 # Örnek: "https://raw.githubusercontent.com/KULLANICI/zzzapp/main/latest.json"
 UPDATE_URL = "https://raw.githubusercontent.com/uneysasik/zzzapp/main/latest.json"
@@ -307,22 +307,26 @@ STR["fr"].update({
 STR["en"].update({
     "screen_off_failed": "No DDC/CI monitor accepted the power-off command.",
     "screen_wake_failed": "No DDC/CI monitor accepted the wake command.",
-    "screen_off_sent": "Screen-off command sent to {count} monitor(s)."
+    "screen_off_sent": "Screen standby/off command sent to {count} monitor(s).",
+    "screen_wake_sent": "Wake command sent to {count} monitor(s)."
 })
 STR["tr"].update({
     "screen_off_failed": "DDC/CI üzerinden ekran kapatma komutunu kabul eden monitör bulunamadı.",
     "screen_wake_failed": "DDC/CI üzerinden uyandırma komutunu kabul eden monitör bulunamadı.",
-    "screen_off_sent": "{count} monitöre ekran kapatma komutu gönderildi."
+    "screen_off_sent": "{count} monitöre ekran bekleme/kapama komutu gönderildi.",
+    "screen_wake_sent": "{count} monitöre uyandırma komutu gönderildi."
 })
 STR["nl"].update({
     "screen_off_failed": "Geen DDC/CI-monitor heeft het uitschakelcommando geaccepteerd.",
     "screen_wake_failed": "Geen DDC/CI-monitor heeft het wekcommando geaccepteerd.",
-    "screen_off_sent": "Uitschakelcommando verzonden naar {count} monitor(en)."
+    "screen_off_sent": "Stand-by-/uitschakelcommando verzonden naar {count} monitor(en).",
+    "screen_wake_sent": "Wekcommando verzonden naar {count} monitor(en)."
 })
 STR["fr"].update({
     "screen_off_failed": "Aucun écran DDC/CI n’a accepté la commande d’arrêt.",
     "screen_wake_failed": "Aucun écran DDC/CI n’a accepté la commande de réveil.",
-    "screen_off_sent": "Commande d’arrêt envoyée à {count} écran(s)."
+    "screen_off_sent": "Commande de veille/d’arrêt envoyée à {count} écran(s).",
+    "screen_wake_sent": "Commande de réveil envoyée à {count} écran(s)."
 })
 
 # QR ile açılan sayfa artık fare kontrolü de sunar; bağlantının güvenlik uyarısını açıkça göster.
@@ -497,6 +501,7 @@ _ALARM_POWER_REQUEST_HANDLE = None
 _ALARM_POWER_REQUEST_ACTIVE = False
 _SCREEN_OFF_HOLD_ACTIVE = False
 _SCREEN_OFF_LAST_INPUT = None
+_SCREEN_LAST_DDC_MODE = None
 _DDC_POWER_FEATURE = 0xD6
 _DDC_POWER_ON = 0x01
 _DDC_POWER_OFF = 0x04  # MCCS DPMS Off; avoid 0x05 (hard power-off).
@@ -710,7 +715,8 @@ def _last_input_tick():
 
 
 def _ddc_set_power(value):
-    """Send an MCCS VCP D6 power-mode command only when the monitor advertises it."""
+    """Send a safe MCCS D6 power command; capability strings are treated as hints."""
+    global _SCREEN_LAST_DDC_MODE
     if not IS_WIN:
         return 0, 0
     dxva2 = None
@@ -789,27 +795,48 @@ def _ddc_set_power(value):
                                 advertised = {
                                     int(item, 16) for item in re.findall(r"[0-9A-Fa-f]{2}", match.group(1))
                                 }
-                    if value == _DDC_POWER_OFF and advertised is None:
+                    # MCCS capability strings are not always complete or reliable.
+                    # Prefer an advertised standard DPMS mode, but probe the safe
+                    # standards if none is listed. Never send 0x05: that is the
+                    # monitor's hard power-button equivalent and may not wake remotely.
+                    if value == _DDC_POWER_OFF:
+                        standard_modes = (0x04, 0x03, 0x02)
+                        advertised_modes = [
+                            mode for mode in standard_modes
+                            if advertised is not None and mode in advertised
+                        ]
+                        if advertised_modes:
+                            candidates = advertised_modes + [
+                                mode for mode in (0x02, 0x03, 0x04)
+                                if mode not in advertised_modes
+                            ]
+                        else:
+                            candidates = [0x02, 0x03, 0x04]
+                            _power_debug(
+                                f"DDC VCP D6 safe-mode fallback for {description!r}; "
+                                f"capabilities={sorted(advertised) if advertised is not None else 'unavailable'}; "
+                                f"probing 0x02/0x03/0x04 only"
+                            )
+                    else:
+                        candidates = [value]
+
+                    for candidate in candidates:
+                        if candidate == 0x05:
+                            continue
+                        attempted += 1
+                        ok = bool(set_vcp(monitor.hPhysicalMonitor, _DDC_POWER_FEATURE, candidate))
+                        if ok:
+                            succeeded += 1
+                            if value == _DDC_POWER_OFF:
+                                _SCREEN_LAST_DDC_MODE = candidate
                         _power_debug(
-                            f"DDC VCP D6=0x{value:02X} skipped for {description!r}; "
-                            f"safe DPMS-off support could not be verified"
+                            f"DDC VCP D6=0x{candidate:02X} monitor={description!r} "
+                            f"success={ok} requested={value == _DDC_POWER_OFF} "
+                            f"advertised={sorted(advertised) if advertised is not None else 'unspecified'} "
+                            f"winerr={0 if ok else ctypes.get_last_error()}"
                         )
-                        continue
-                    if advertised is not None and value not in advertised and value != _DDC_POWER_ON:
-                        _power_debug(
-                            f"DDC VCP D6=0x{value:02X} skipped for {description!r}; "
-                            f"monitor advertises {sorted(advertised)} only"
-                        )
-                        continue
-                    attempted += 1
-                    ok = bool(set_vcp(monitor.hPhysicalMonitor, _DDC_POWER_FEATURE, value))
-                    if ok:
-                        succeeded += 1
-                    _power_debug(
-                        f"DDC VCP D6=0x{value:02X} monitor={description!r} "
-                        f"success={ok} advertised={sorted(advertised) if advertised is not None else 'unspecified'} "
-                        f"winerr={0 if ok else ctypes.get_last_error()}"
-                    )
+                        if ok or value != _DDC_POWER_OFF:
+                            break
             finally:
                 destroy(count.value, physical)
         except Exception as exc:
@@ -827,10 +854,11 @@ def release_system_awake_request():
 
 
 def monitor_off():
-    """Power down physical monitors through DDC/CI, without broadcasting Windows screen-off."""
-    global _SCREEN_OFF_HOLD_ACTIVE, _SCREEN_OFF_LAST_INPUT
+    """Put physical monitors into a wakeable DPMS state through DDC/CI."""
+    global _SCREEN_OFF_HOLD_ACTIVE, _SCREEN_OFF_LAST_INPUT, _SCREEN_LAST_DDC_MODE
     if not IS_WIN:
         return 0
+    _SCREEN_LAST_DDC_MODE = None
     power_request_ok = _start_power_request()
     # Keep Windows' logical display active while DDC/CI turns off the physical panel.
     # This avoids using WM_MONITORPOWER, which can start Modern Standby on this laptop.
@@ -842,6 +870,7 @@ def monitor_off():
     attempted, succeeded = _ddc_set_power(_DDC_POWER_OFF)
     _power_debug(
         f"ScreenOff DDC result: monitors={attempted}, success={succeeded}, "
+        f"mode={None if _SCREEN_LAST_DDC_MODE is None else hex(_SCREEN_LAST_DDC_MODE)}, "
         f"PowerRequest={power_request_ok}, SetThreadExecutionState={legacy_request_ok}"
     )
     if succeeded <= 0:
@@ -1032,6 +1061,16 @@ class Shared:
         self.action = "shutdown"
         self.alarms = []
         self.selected_alarm_id = None
+        self.screen_status = {"action": "", "ok": False, "count": 0, "updated_at": 0.0}
+
+    def set_screen_status(self, action, count):
+        with self.lock:
+            self.screen_status = {
+                "action": str(action),
+                "ok": int(count) > 0,
+                "count": max(0, int(count)),
+                "updated_at": time.time()
+            }
 
     def set(self, running, end_epoch=0.0, action="shutdown"):
         with self.lock:
@@ -1090,7 +1129,8 @@ class Shared:
             return {
                 "running": self.running, "remaining": rem, "action": self.action,
                 "alarm": alarm, "alarms": alarms,
-                "selected_alarm_id": self.selected_alarm_id
+                "selected_alarm_id": self.selected_alarm_id,
+                "screen_status": dict(self.screen_status)
             }
 
 SHARED = Shared()
@@ -1478,10 +1518,25 @@ $('#tdur').onclick=()=>setMode('dur');$('#tclk').onclick=()=>setMode('clk');
 
 let running=false,endLocal=0,online=true,curAct='shutdown',activeView='timer';
 let phoneAlarm={active:false,paused:false,ringing:false,remaining:0,title:''},phoneAlarms=[],selectedAlarmId='',alarmEndLocal=0,pwaNotice='';
+let screenStatusSeen=false,screenStatusStamp=0,screenNotice='',screenNoticeUntil=0;
 const fmt=s=>pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60);
 async function poll(){
   try{const r=await fetch('state',{cache:'no-store'});const s=await r.json();
     online=true;running=s.running;curAct=s.action;endLocal=Date.now()+s.remaining*1000;
+    const screenState=s.screen_status||{};
+    const screenStamp=Number(screenState.updated_at||0);
+    if(!screenStatusSeen){screenStatusSeen=true;screenStatusStamp=screenStamp}
+    else if(screenStamp>screenStatusStamp){
+      screenStatusStamp=screenStamp;
+      screenNotice='{{screen_off_failed}}';
+      if(screenState.action==='off'){
+        screenNotice=screenState.ok?'{{screen_off_sent}}':'{{screen_off_failed}}';
+      }else if(screenState.action==='wake'){
+        screenNotice=screenState.ok?'{{screen_wake_sent}}':'{{screen_wake_failed}}';
+      }
+      screenNotice=screenNotice.replace('{count}',String(screenState.count||0));
+      screenNoticeUntil=Date.now()+7000;
+    }
     phoneAlarm=s.alarm||phoneAlarm;
     phoneAlarms=Array.isArray(s.alarms)?s.alarms:[];
     selectedAlarmId=s.selected_alarm_id||'';
@@ -1535,7 +1590,8 @@ function render(){
   $('#phoneAlarmSnooze').classList.toggle('hidden',!phoneAlarm.ringing);
   $('#phoneAlarmStop').classList.toggle('hidden',!phoneAlarm.active&&!phoneAlarm.paused&&!phoneAlarm.ringing);
   $('#phoneAlarmTitle').disabled=!!phoneAlarm.id;
-  if(pwaNotice)msg=pwaNotice;
+  if(screenNotice&&Date.now()<screenNoticeUntil)msg=screenNotice;
+  else if(pwaNotice)msg=pwaNotice;
   const rem=Math.max(0,Math.ceil((endLocal-Date.now())/1000));
   if(running){
     $('#act').textContent=A[curAct]||'';
@@ -3447,13 +3503,18 @@ class Main(QWidget):
 
     def wake_screen(self):
         count = monitor_on()
+        SHARED.set_screen_status("wake", count)
         self.set_screen_button_state(False)
         if count <= 0:
             self.tray.showMessage(APP, t("screen_wake_failed"),
                                   QSystemTrayIcon.Warning, 5000)
+        else:
+            self.tray.showMessage(APP, t("screen_wake_sent", count=count),
+                                  QSystemTrayIcon.Information, 3000)
 
     def screen_off_now(self):
         count = monitor_off()
+        SHARED.set_screen_status("off", count)
         if count <= 0:
             self.set_screen_button_state(False)
             self.tray.showMessage(APP, t("screen_off_failed"),
