@@ -2480,6 +2480,8 @@ class Main(QWidget):
         self._drag = None
         self._last_wd = time.time()
         self._mouse_button_times = {}
+        self.alarms = []
+        self.selected_alarm_id = None
 
         self.dh, self.dm, self.ds = Drum(99), Drum(59), Drum(59)
         self.dm.set_value(30)
@@ -2566,24 +2568,34 @@ class Main(QWidget):
         self.page2 = QWidget()
         page2_layout = QVBoxLayout(self.page2)
         page2_layout.setContentsMargins(4, 2, 4, 2)
-        page2_layout.setSpacing(5)
+        page2_layout.setSpacing(4)
         self.alarm_heading = QLabel(t("page_alarm"))
         self.alarm_heading.setAlignment(Qt.AlignCenter)
         self.alarm_heading.setStyleSheet("color:#ffb43c;font-size:10px;font-weight:bold;letter-spacing:1px;")
         page2_layout.addWidget(self.alarm_heading)
 
-        self.alarm_hours, self.alarm_minutes, self.alarm_seconds = Drum(99), Drum(59), Drum(59)
-        self.alarm_minutes.set_value(1)
-        alarm_row = QHBoxLayout()
-        alarm_row.setSpacing(4)
-        alarm_row.addStretch(1)
-        alarm_row.addWidget(self.alarm_hours)
-        alarm_row.addWidget(colon())
-        alarm_row.addWidget(self.alarm_minutes)
-        alarm_row.addWidget(colon())
-        alarm_row.addWidget(self.alarm_seconds)
-        alarm_row.addStretch(1)
-        page2_layout.addLayout(alarm_row)
+        self.alarm_selected_label = QLabel(t("alarm_no_selection"))
+        self.alarm_selected_label.setAlignment(Qt.AlignCenter)
+        self.alarm_selected_label.setStyleSheet("color:#b6bec9;font-size:10px;font-weight:bold;")
+        page2_layout.addWidget(self.alarm_selected_label)
+
+        self.alarm_clock_label = QLabel("--:--:--")
+        self.alarm_clock_label.setAlignment(Qt.AlignCenter)
+        self.alarm_clock_label.setStyleSheet(
+            "color:#ffb43c;font:bold 34px Consolas;background:#101318;"
+            "border:1px solid #343b46;border-radius:10px;padding:3px 4px;")
+        page2_layout.addWidget(self.alarm_clock_label)
+
+        self.alarm_list = QListWidget()
+        self.alarm_list.setMinimumHeight(54)
+        self.alarm_list.setMaximumHeight(66)
+        self.alarm_list.setStyleSheet(
+            "QListWidget{background:#101318;color:#d7dde6;border:1px solid #343b46;"
+            "border-radius:8px;font-size:10px;padding:2px;}"
+            "QListWidget::item{padding:3px 5px;border-radius:5px;}"
+            "QListWidget::item:selected{background:#ffb43c25;color:#ffce7e;}")
+        self.alarm_list.currentItemChanged.connect(self.on_alarm_list_selection_changed)
+        page2_layout.addWidget(self.alarm_list)
 
         self.alarm_title_edit = QLineEdit()
         self.alarm_title_edit.setMaxLength(80)
@@ -2591,36 +2603,81 @@ class Main(QWidget):
         self.alarm_title_edit.setClearButtonEnabled(True)
         self.alarm_title_edit.setStyleSheet(
             "QLineEdit{background:#1d222a;color:#e7eaf0;border:1px solid #343b46;"
-            "border-radius:8px;padding:7px 9px;font-size:11px;}"
+            "border-radius:8px;padding:5px 8px;font-size:10px;}"
             "QLineEdit:focus{border-color:#ffb43c;}")
         page2_layout.addWidget(self.alarm_title_edit)
 
-        self.alarm_status_label = QLabel(t("alarm_idle"))
-        self.alarm_status_label.setAlignment(Qt.AlignCenter)
-        self.alarm_status_label.setStyleSheet("color:#9aa2ad;font-size:10px;")
-        page2_layout.addWidget(self.alarm_status_label)
+        alarm_duration_row = QHBoxLayout()
+        alarm_duration_row.setSpacing(5)
+        self.alarm_hours = QSpinBox()
+        self.alarm_minutes = QSpinBox()
+        self.alarm_seconds = QSpinBox()
+        for spin, maximum, value, caption in (
+            (self.alarm_hours, 99, 0, "HH"),
+            (self.alarm_minutes, 59, 1, "MM"),
+            (self.alarm_seconds, 59, 0, "SS"),
+        ):
+            spin.setRange(0, maximum)
+            spin.setValue(value)
+            spin.setFixedSize(58, 25)
+            spin.setAlignment(Qt.AlignCenter)
+            spin.setStyleSheet(
+                "QSpinBox{background:#101318;color:#ffb43c;border:1px solid #343b46;"
+                "border-radius:6px;padding:2px;font:bold 12px Consolas;}"
+                "QSpinBox:focus{border-color:#ffb43c;}")
+            cell = QVBoxLayout()
+            cell.setSpacing(1)
+            label = QLabel(caption)
+            label.setAlignment(Qt.AlignCenter)
+            label.setStyleSheet("color:#818894;font-size:8px;")
+            cell.addWidget(label)
+            cell.addWidget(spin)
+            alarm_duration_row.addStretch(1)
+            alarm_duration_row.addLayout(cell)
+        alarm_duration_row.addStretch(1)
+        page2_layout.addLayout(alarm_duration_row)
 
-        alarm_controls = QHBoxLayout()
-        alarm_controls.setSpacing(6)
+        alarm_controls_top = QHBoxLayout()
+        alarm_controls_top.setSpacing(5)
+        self.alarm_add_btn = QPushButton(t("alarm_add"))
         self.alarm_start_btn = QPushButton(t("alarm_start"))
         self.alarm_snooze_btn = QPushButton(t("alarm_snooze"))
         self.alarm_stop_btn = QPushButton(t("alarm_stop"))
-        for button in (self.alarm_start_btn, self.alarm_snooze_btn, self.alarm_stop_btn):
+        self.alarm_delete_btn = QPushButton(t("alarm_delete"))
+        for button in (self.alarm_add_btn, self.alarm_start_btn,
+                       self.alarm_snooze_btn, self.alarm_stop_btn, self.alarm_delete_btn):
             button.setCursor(Qt.PointingHandCursor)
-            button.setMinimumHeight(30)
+            button.setMinimumHeight(27)
             button.setStyleSheet(
                 "QPushButton{background:#1d222a;color:#ffb43c;border:1px solid #343b46;"
-                "border-radius:8px;padding:4px 7px;font-size:10px;font-weight:bold;}"
+                "border-radius:7px;padding:3px 6px;font-size:9px;font-weight:bold;}"
                 "QPushButton:hover{border-color:#ffb43c;background:#252b34;}"
-                "QPushButton:pressed{background:#ffb43c22;}")
-            alarm_controls.addWidget(button)
+                "QPushButton:pressed{background:#ffb43c22;}"
+                "QPushButton:disabled{color:#555d68;border-color:#262b33;}")
+        alarm_controls_top.addWidget(self.alarm_add_btn, 1)
+        alarm_controls_top.addWidget(self.alarm_start_btn, 1)
+        page2_layout.addLayout(alarm_controls_top)
+
+        alarm_controls_bottom = QHBoxLayout()
+        alarm_controls_bottom.setSpacing(5)
+        alarm_controls_bottom.addWidget(self.alarm_snooze_btn, 1)
+        alarm_controls_bottom.addWidget(self.alarm_stop_btn, 1)
+        alarm_controls_bottom.addWidget(self.alarm_delete_btn, 1)
+        page2_layout.addLayout(alarm_controls_bottom)
+
+        self.alarm_add_btn.clicked.connect(self.add_alarm_from_form)
+        self.alarm_start_btn.clicked.connect(self.toggle_alarm)
+        self.alarm_snooze_btn.clicked.connect(self.snooze_alarm)
+        self.alarm_stop_btn.clicked.connect(self.stop_alarm)
+        self.alarm_delete_btn.clicked.connect(self.delete_selected_alarm)
         self.alarm_snooze_btn.setVisible(False)
-        page2_layout.addLayout(alarm_controls)
+        self.alarm_stop_btn.setVisible(False)
+        self.alarm_delete_btn.setEnabled(False)
 
         self.page_stack = QStackedWidget(self)
-        self.page_stack.setFixedSize(252, 274)
-        self.page1.setFixedSize(252, 274)
-        self.page2.setFixedSize(252, 274)
+        self.page_stack.setFixedSize(292, 316)
+        self.page1.setFixedSize(292, 316)
+        self.page2.setFixedSize(292, 316)
         self.page_stack.addWidget(self.page1)
         self.page_stack.addWidget(self.page2)
         self.page_stack.setCurrentIndex(0)
@@ -2637,12 +2694,6 @@ class Main(QWidget):
         self.timer.setInterval(250)
         self.timer.timeout.connect(self.tick)
 
-        self.alarm_active = False
-        self.alarm_paused = False
-        self.alarm_ringing = False
-        self.alarm_end_epoch = 0.0
-        self.alarm_remaining = 0
-        self.alarm_title = ""
         self.alarm_timer = QTimer(self)
         self.alarm_timer.setInterval(250)
         self.alarm_timer.timeout.connect(self.alarm_tick)
@@ -2650,10 +2701,6 @@ class Main(QWidget):
         self.alarm_ring_timer.setInterval(1600)
         self.alarm_ring_timer.timeout.connect(self.play_alarm_beep)
         self.alarm_sound = self.create_alarm_sound()
-
-        self.alarm_start_btn.clicked.connect(self.toggle_alarm)
-        self.alarm_snooze_btn.clicked.connect(self.snooze_alarm)
-        self.alarm_stop_btn.clicked.connect(self.stop_alarm)
 
         self.wd = QTimer(self)               # uyku/hazırda bekletmeden dönüşü yakalar
         self.wd.setInterval(2000)
