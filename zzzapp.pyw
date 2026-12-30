@@ -36,7 +36,8 @@ from PySide6.QtGui import (QDesktopServices, QPainter, QColor, QFont, QPen, QLin
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (QApplication, QWidget, QDialog, QHBoxLayout, QVBoxLayout,
                                QFormLayout, QLabel, QPushButton, QComboBox, QSpinBox, QCheckBox,
-                               QSystemTrayIcon, QMenu, QStackedWidget, QGridLayout, QLineEdit)
+                               QSystemTrayIcon, QMenu, QStackedWidget, QGridLayout, QLineEdit,
+                               QListWidget, QListWidgetItem)
 
 try:
     from PySide6.QtMultimedia import QSoundEffect
@@ -346,6 +347,36 @@ STR["en"]["coffee_tip"] = "Buy me a coffee"
 STR["tr"]["coffee_tip"] = "Bana bir kahve ısmarla"
 STR["nl"]["coffee_tip"] = "Trakteer me op een koffie"
 STR["fr"]["coffee_tip"] = "Offrez-moi un café"
+# Multiple alarm / reminder list.
+STR["en"].update({
+    "alarm_add": "Add & start", "alarm_delete": "Delete", "alarm_ready": "Ready",
+    "alarm_list_empty": "No reminders yet", "alarm_no_selection": "Choose a reminder",
+    "alarm_name_default": "Reminder {number}", "alarm_status_running": "Running",
+    "alarm_status_paused": "Paused", "alarm_status_ringing": "Ringing",
+    "alarm_status_ready": "Ready", "alarm_new": "+ New reminder"
+})
+STR["tr"].update({
+    "alarm_add": "Ekle ve başlat", "alarm_delete": "Sil", "alarm_ready": "Hazır",
+    "alarm_list_empty": "Henüz hatırlatıcı yok", "alarm_no_selection": "Bir hatırlatıcı seç",
+    "alarm_name_default": "Hatırlatıcı {number}", "alarm_status_running": "Çalışıyor",
+    "alarm_status_paused": "Duraklatıldı", "alarm_status_ringing": "Çalıyor",
+    "alarm_status_ready": "Hazır", "alarm_new": "+ Yeni hatırlatıcı"
+})
+STR["nl"].update({
+    "alarm_add": "Toevoegen en starten", "alarm_delete": "Verwijderen", "alarm_ready": "Gereed",
+    "alarm_list_empty": "Nog geen herinneringen", "alarm_no_selection": "Kies een herinnering",
+    "alarm_name_default": "Herinnering {number}", "alarm_status_running": "Actief",
+    "alarm_status_paused": "Gepauzeerd", "alarm_status_ringing": "Gaat af",
+    "alarm_status_ready": "Gereed", "alarm_new": "+ Nieuwe herinnering"
+})
+STR["fr"].update({
+    "alarm_add": "Ajouter et démarrer", "alarm_delete": "Supprimer", "alarm_ready": "Prête",
+    "alarm_list_empty": "Aucun rappel pour le moment", "alarm_no_selection": "Choisir un rappel",
+    "alarm_name_default": "Rappel {number}", "alarm_status_running": "En cours",
+    "alarm_status_paused": "En pause", "alarm_status_ringing": "Sonne",
+    "alarm_status_ready": "Prête", "alarm_new": "+ Nouveau rappel"
+})
+
 LANG = "en"
 
 
@@ -980,6 +1011,7 @@ class Bridge(QObject):
     wake_req = Signal()
     screenoff_req = Signal()
     alarm_start_req = Signal(int, str)
+    alarm_select_req = Signal(str)
     alarm_toggle_req = Signal()
     alarm_stop_req = Signal()
     alarm_snooze_req = Signal()
@@ -998,41 +1030,68 @@ class Shared:
         self.running = False
         self.end_epoch = 0.0
         self.action = "shutdown"
-        self.alarm_active = False
-        self.alarm_paused = False
-        self.alarm_ringing = False
-        self.alarm_end_epoch = 0.0
-        self.alarm_remaining = 0
-        self.alarm_title = ""
+        self.alarms = []
+        self.selected_alarm_id = None
 
     def set(self, running, end_epoch=0.0, action="shutdown"):
         with self.lock:
             self.running, self.end_epoch, self.action = running, end_epoch, action
 
-    def set_alarm(self, active, paused, ringing, end_epoch, remaining, title):
+    def set_alarms(self, alarms, selected_alarm_id):
+        now = time.time()
+        rows = []
         with self.lock:
-            self.alarm_active = bool(active)
-            self.alarm_paused = bool(paused)
-            self.alarm_ringing = bool(ringing)
-            self.alarm_end_epoch = float(end_epoch or 0)
-            self.alarm_remaining = max(0, int(remaining or 0))
-            self.alarm_title = str(title or "")[:80]
+            for alarm in alarms:
+                state = str(alarm.get("state", "ready"))
+                remaining = (max(0, math.ceil(float(alarm.get("end_epoch", 0) or 0) - now))
+                             if state == "running"
+                             else max(0, int(alarm.get("remaining", 0) or 0)))
+                rows.append({
+                    "id": str(alarm.get("id", "")),
+                    "title": str(alarm.get("title", "")),
+                    "state": state,
+                    "remaining": remaining,
+                    "duration": max(1, int(alarm.get("duration", 1) or 1)),
+                    "end_epoch": float(alarm.get("end_epoch", 0) or 0)
+                })
+            self.alarms = rows
+            self.selected_alarm_id = selected_alarm_id
 
     def snapshot(self):
         with self.lock:
-            rem = max(0, math.ceil(self.end_epoch - time.time())) if self.running else 0
-            alarm_rem = (max(0, math.ceil(self.alarm_end_epoch - time.time()))
-                         if self.alarm_active else self.alarm_remaining)
+            now = time.time()
+            rem = max(0, math.ceil(self.end_epoch - now)) if self.running else 0
+            alarms = []
+            for item in self.alarms:
+                row = dict(item)
+                if row["state"] == "running":
+                    row["remaining"] = max(0, math.ceil(row["end_epoch"] - now))
+                alarms.append(row)
+            selected = next((a for a in alarms if a["id"] == self.selected_alarm_id), None)
+            if selected:
+                state = selected["state"]
+                alarm = {
+                    "id": selected["id"],
+                    "active": state == "running",
+                    "paused": state == "paused",
+                    "ringing": state == "ringing",
+                    "state": state,
+                    "remaining": selected["remaining"],
+                    "end_epoch": selected["end_epoch"],
+                    "duration": selected["duration"],
+                    "title": selected["title"]
+                }
+            else:
+                alarm = {
+                    "id": None, "active": False, "paused": False, "ringing": False,
+                    "state": "ready", "remaining": 0, "end_epoch": 0,
+                    "duration": 0, "title": ""
+                }
             return {
                 "running": self.running, "remaining": rem, "action": self.action,
-                "alarm": {
-                    "active": self.alarm_active, "paused": self.alarm_paused,
-                    "ringing": self.alarm_ringing, "remaining": alarm_rem,
-                    "end_epoch": self.alarm_end_epoch,
-                    "title": self.alarm_title
-                }
+                "alarm": alarm, "alarms": alarms,
+                "selected_alarm_id": self.selected_alarm_id
             }
-
 
 SHARED = Shared()
 
@@ -1737,6 +1796,7 @@ def make_handler(token, bridge, page):
                 data = json.loads(self.rfile.read(length) or b"{}")
                 sec = int(data.get("seconds", 0))
                 act = str(data.get("action", "shutdown"))
+                alarm_id = str(data.get("id", ""))[:32]
             except Exception:
                 self._send(400, '{"ok":false}')
                 return
@@ -1754,6 +1814,8 @@ def make_handler(token, bridge, page):
                     self._send(400, '{"ok":false,"error":"seconds_out_of_range"}')
                     return
                 bridge.alarm_start_req.emit(sec, title)
+            elif rest == "alarm/select":
+                bridge.alarm_select_req.emit(alarm_id)
             elif rest == "alarm/toggle":
                 bridge.alarm_toggle_req.emit()
             elif rest == "alarm/stop":
