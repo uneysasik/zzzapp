@@ -744,6 +744,7 @@ def png_bytes(img):
 
 
 ICON_PNG = b""
+ICON_512_PNG = b""
 
 
 # ---------------------------------------------------------------- ses efekti
@@ -854,16 +855,67 @@ class Shared:
 
 SHARED = Shared()
 
-MANIFEST = json.dumps({"name": "Zzzapp", "short_name": "Zzzapp", "start_url": "./",
-                       "display": "standalone", "background_color": "#0b0d10",
-                       "theme_color": "#0b0d10",
-                       "icons": [{"src": "icon.png", "sizes": "192x192", "type": "image/png"}]})
+MANIFEST = json.dumps({
+    "id": "./",
+    "name": "Zzzapp — UNYS",
+    "short_name": "Zzzapp",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "display_override": ["standalone", "minimal-ui"],
+    "orientation": "portrait",
+    "background_color": "#0b0d10",
+    "theme_color": "#0b0d10",
+    "icons": [
+        {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+        {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+    ]
+})
+
+SERVICE_WORKER_JS = r"""const CACHE = "zzzapp-shell-v1.4";
+const SHELL = ["./", "./manifest.json", "./icon-192.png", "./icon-512.png"];
+self.addEventListener("install", event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+self.addEventListener("activate", event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(
+    keys.filter(key => key !== CACHE).map(key => caches.delete(key))
+  )).then(() => self.clients.claim()));
+});
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.pathname.endsWith("/state")) return;
+  if (request.mode === "navigate") {
+    event.respondWith(fetch(request).then(response => {
+      if (response.ok) caches.open(CACHE).then(cache => cache.put("./", response.clone()));
+      return response;
+    }).catch(() => caches.match("./")));
+    return;
+  }
+  if (url.pathname.endsWith("/manifest.json") || /icon-(192|512)\\.png$/.test(url.pathname)) {
+    event.respondWith(caches.match(request).then(cached =>
+      cached || fetch(request).then(response => {
+        if (response.ok) caches.open(CACHE).then(cache => cache.put(request, response.clone()));
+        return response;
+      })
+    ));
+  }
+});
+"""
 
 PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#0b0d10"><meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png"><title>Zzzapp</title>
+<meta name="theme-color" content="#0b0d10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zzzapp">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<title>Zzzapp</title>
 <style>
 :root{--amber:#d9962b;--bg:#0b0d10;--line:#2c323c}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -938,8 +990,43 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 .mousebuttons .btn{flex:1}
 .touch-note{font-size:11px;opacity:.58;text-align:center;line-height:1.45}
 #status{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:14px;opacity:.7}
+/* v1.4: fit every mobile viewport, including notches and browser toolbars. */
+html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
+body{height:100vh;height:100dvh;min-height:100svh;min-height:100dvh;justify-content:flex-start;
+ gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom));}
+.navtabs{width:min(100%,560px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;flex-shrink:0;margin:0 auto}
+.navtabs .tab{min-width:0;min-height:44px;padding:8px 4px;font-size:clamp(10px,2.8vw,13px);white-space:nowrap}
+.view{flex:1;min-height:0;max-width:560px;margin:0 auto;overflow-y:auto;overscroll-behavior:contain;
+ justify-content:flex-start;padding:clamp(6px,1.8vh,14px) 2px calc(24px + env(safe-area-inset-bottom))}
+#setup,#run{width:100%;max-width:480px;gap:clamp(10px,2vh,16px)}
+.drum{width:clamp(70px,24vw,86px);height:220px;flex:0 1 86px}
+.win{top:88px}
+.chips{max-width:100%;gap:7px}
+.chip,.btn{min-height:42px}
+.chips .chip{padding:8px 11px;font-size:clamp(12px,3vw,15px)}
+#presets .chip{min-height:40px;padding:8px 10px}
+.go{width:76px;height:76px;flex-shrink:0}
+.touch-view,.keyboard-view{width:100%;max-width:480px;min-height:0}
+.padwrap{width:100%;height:min(48dvh,420px);min-height:210px;max-height:58dvh;flex:1 1 auto}
+.pad{width:100%}
+.mousebuttons .btn{min-height:50px}
+.key-entry{flex-shrink:0}
+#keyInput{min-height:54px;font-size:16px}
+.key-row .btn{min-height:44px}
+#status{bottom:calc(4px + env(safe-area-inset-bottom));font-size:11px;padding:0 10px;pointer-events:none}
+@media(max-height:690px){
+ body{gap:5px;padding-top:calc(5px + env(safe-area-inset-top))}
+ .view{padding-top:4px;gap:9px}
+ .drum{height:180px}
+ .win{top:68px}
+ .padwrap{height:40dvh;min-height:180px}
+ .touch-note{font-size:10px}
+}
+@media(min-width:700px){
+ body{padding-left:20px;padding-right:20px}
+}
 </style></head><body>
-<div class="tabs navtabs"><button class="tab on" id="tabTimer">{{tab_timer}}</button><button class="tab" id="tabTouch">{{tab_touch}}</button><button class="tab" id="tabKeyboard">{{tab_keyboard}}</button></div>
+<div class="tabs navtabs"><button class="tab on" id="tabTimer">{{tab_timer}}</button><button class="tab" id="tabAlarm">{{tab_alarm}}</button><button class="tab" id="tabTouch">{{tab_touch}}</button><button class="tab" id="tabKeyboard">{{tab_keyboard}}</button></div>
 <div id="setup" class="view">
  <div class="tabs"><button class="tab on" id="tdur">{{mode_dur}}</button><button class="tab" id="tclk">{{mode_clk}}</button></div>
  <div class="drums">
@@ -1268,6 +1355,18 @@ $('#cancel').onclick=()=>send('cancel');
 function flash(b){b.style.background='#ffb43c33';setTimeout(()=>b.style.background='',450)}
 document.querySelectorAll('.wake').forEach(b=>b.onclick=()=>{send('wake');flash(b)});
 document.querySelectorAll('.soff').forEach(b=>b.onclick=()=>{send('screenoff');flash(b)});
+
+// Install support: Android's native install prompt appears only on a secure HTTPS origin.
+// On iOS, use Safari's Share menu and choose "Add to Home Screen".
+let installPrompt=null;
+window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault();installPrompt=event;
+  const hint=$('#status');hint.textContent='{{install_available}}';
+});
+window.addEventListener('appinstalled',()=>{installPrompt=null;$('#status').textContent='{{install_done}}'});
+if('serviceWorker' in navigator && window.isSecureContext){
+  navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
+}
 setInterval(render,250);setInterval(poll,2000);poll();
 </script></body></html>"""
 
@@ -1315,8 +1414,12 @@ def make_handler(token, bridge, page):
                 self._send(200, json.dumps(SHARED.snapshot()))
             elif rest == "manifest.json":
                 self._send(200, MANIFEST, "application/manifest+json")
-            elif rest == "icon.png":
+            elif rest == "sw.js":
+                self._send(200, SERVICE_WORKER_JS, "application/javascript; charset=utf-8")
+            elif rest in ("icon.png", "icon-192.png"):
                 self._send(200, ICON_PNG, "image/png")
+            elif rest == "icon-512.png":
+                self._send(200, ICON_512_PNG or ICON_PNG, "image/png")
             else:
                 self._send(404, "")
         def do_POST(self):
@@ -2955,7 +3058,7 @@ def headless_restore():
 
 
 def main():
-    global TICK, LANG, ICON_PNG
+    global TICK, LANG, ICON_PNG, ICON_512_PNG
     if "--restore-volume" in sys.argv:
         headless_restore()
         return
@@ -2986,6 +3089,7 @@ def main():
 
     TICK = Tick()
     ICON_PNG = png_bytes(make_logo_image(192))
+    ICON_512_PNG = png_bytes(make_logo_image(512))
     w = Main()
     server.newConnection.connect(lambda: (server.nextPendingConnection(), w.bring_front()))
 
