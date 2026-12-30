@@ -1702,7 +1702,7 @@ $('#plus').onclick=()=>send('extend',{seconds:900});
 $('#cancel').onclick=()=>send('cancel');
 $('#phoneAlarmToggle').onclick=()=>{
   if(phoneAlarm.ringing){send('alarm/stop');return}
-  if(phoneAlarm.active||phoneAlarm.paused){send('alarm/toggle');return}
+  if(phoneAlarm.id){send('alarm/toggle');return}
   const h=Math.max(0,Math.min(99,parseInt($('#alarmHours').value||'0',10)));
   const m=Math.max(0,Math.min(59,parseInt($('#alarmMinutes').value||'0',10)));
   const s=Math.max(0,Math.min(59,parseInt($('#alarmSeconds').value||'0',10)));
