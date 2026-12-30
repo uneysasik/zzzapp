@@ -1465,22 +1465,25 @@ function refreshPhoneAlarmList(){
   const select=$('#phoneAlarmList');
   if(!select)return;
   const desired=[{id:'',title:'{{alarm_new}}',state:'ready',remaining:0},...phoneAlarms];
-  const signature=desired.map(a=>[a.id,a.title,a.state,a.remaining].join('|')).join('\\n');
+  const signature=desired.map(a=>[a.id,a.title].join('|')).join('\\n');
   if(select.dataset.signature!==signature){
     select.replaceChildren();
     desired.forEach(a=>{
       const option=document.createElement('option');
       option.value=a.id;
-      const state=a.state==='running'?'{{alarm_status_running}}':
-        a.state==='paused'?'{{alarm_status_paused}}':
-        a.state==='ringing'?'{{alarm_status_ringing}}':'{{alarm_status_ready}}';
-      option.textContent=a.id
-        ? (a.title||'{{alarm_placeholder}}')+' · '+fmt(a.remaining)+' · '+state
-        : a.title;
       select.appendChild(option);
     });
     select.dataset.signature=signature;
   }
+  desired.forEach((a,index)=>{
+    const option=select.options[index];
+    const state=a.state==='running'?'{{alarm_status_running}}':
+      a.state==='paused'?'{{alarm_status_paused}}':
+      a.state==='ringing'?'{{alarm_status_ringing}}':'{{alarm_status_ready}}';
+    option.textContent=a.id
+      ? (a.title||'{{alarm_placeholder}}')+' · '+fmt(a.remaining)+' · '+state
+      : a.title;
+  });
   select.value=selectedAlarmId;
 }
 function render(){
@@ -2920,21 +2923,37 @@ class Main(QWidget):
         if not hasattr(self, "alarm_list"):
             return
         selected_id = self.selected_alarm_id
+        existing = {}
+        for index in range(self.alarm_list.count()):
+            item = self.alarm_list.item(index)
+            existing[str(item.data(Qt.UserRole) or "")] = item
+        wanted_ids = [a["id"] for a in self.alarms]
+        if list(existing) != wanted_ids:
+            self.alarm_list.blockSignals(True)
+            self.alarm_list.clear()
+            existing = {}
+            for alarm in self.alarms:
+                item = QListWidgetItem()
+                item.setData(Qt.UserRole, alarm["id"])
+                self.alarm_list.addItem(item)
+                existing[alarm["id"]] = item
+            self.alarm_list.blockSignals(False)
+
         self.alarm_list.blockSignals(True)
-        self.alarm_list.clear()
         selected_item = None
         for alarm in self.alarms:
+            item = existing.get(alarm["id"])
+            if item is None:
+                continue
             remaining = self._alarm_remaining(alarm)
             clock = f"{remaining // 3600:02d}:{(remaining % 3600) // 60:02d}:{remaining % 60:02d}"
             title = alarm["title"] or t("alarm_placeholder")
-            item = QListWidgetItem(
+            item.setText(
                 f"{title}  ·  {clock}  ·  {self._alarm_state_label(alarm['state'])}"
             )
-            item.setData(Qt.UserRole, alarm["id"])
-            self.alarm_list.addItem(item)
             if alarm["id"] == selected_id:
                 selected_item = item
-        if selected_item:
+        if selected_item and self.alarm_list.currentItem() is not selected_item:
             self.alarm_list.setCurrentItem(selected_item)
         self.alarm_list.blockSignals(False)
 
@@ -3237,6 +3256,17 @@ class Main(QWidget):
             self.save_alarm_state()
         else:
             self._sync_shared_alarms()
+        self.update_alarm_ui()
+
+    def stop_all_alarms(self):
+        self.alarm_timer.stop()
+        self.stop_alarm_sound()
+        for alarm in self.alarms:
+            alarm["state"] = "ready"
+            alarm["remaining"] = alarm["duration"]
+            alarm["end_epoch"] = 0.0
+        self._sync_alarm_power_request()
+        self.save_alarm_state()
         self.update_alarm_ui()
 
     def set_action(self, a):
@@ -3683,7 +3713,7 @@ class Main(QWidget):
 
     def quit_app(self):
         monitor_on()
-        self.stop_alarm()
+        self.stop_all_alarms()
         if self.running:
             run_cmd(["shutdown", "/a"])
         for button in tuple(self._mouse_button_times):
@@ -3810,6 +3840,7 @@ def main():
         bridge.keyboard_text.connect(w.keyboard_text)
         bridge.keyboard_key.connect(w.keyboard_key)
         bridge.alarm_start_req.connect(w.remote_alarm_start)
+        bridge.alarm_select_req.connect(w.remote_alarm_select)
         bridge.alarm_toggle_req.connect(w.toggle_alarm)
         bridge.alarm_stop_req.connect(w.stop_alarm)
         bridge.alarm_snooze_req.connect(w.snooze_alarm)
