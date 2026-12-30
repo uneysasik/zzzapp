@@ -3289,6 +3289,7 @@ class Main(QWidget):
 
     def quit_app(self):
         monitor_on()
+        self.stop_alarm()
         if self.running:
             run_cmd(["shutdown", "/a"])
         for button in tuple(self._mouse_button_times):
