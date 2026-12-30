@@ -245,6 +245,43 @@ STR["fr"].update({
 })
 
 STR["en"].update({
+    "tab_alarm": "Alarm", "alarm_page_title": "Alarm / reminder",
+    "alarm_start_phone": "Start alarm", "alarm_pause_phone": "Pause",
+    "alarm_resume_phone": "Resume", "alarm_dismiss_phone": "Dismiss",
+    "alarm_stop_phone": "Stop alarm", "alarm_snooze_phone": "Snooze 5m",
+    "alarm_idle_phone": "Choose a countdown", "alarm_run_phone": "Alarm countdown",
+    "install_available": "Install Zzzapp from your browser menu.",
+    "install_done": "Zzzapp was added to your home screen."
+})
+STR["tr"].update({
+    "tab_alarm": "Alarm", "alarm_page_title": "Alarm / hatırlatıcı",
+    "alarm_start_phone": "Alarmı başlat", "alarm_pause_phone": "Duraklat",
+    "alarm_resume_phone": "Devam et", "alarm_dismiss_phone": "Kapat",
+    "alarm_stop_phone": "Alarmı durdur", "alarm_snooze_phone": "5 dk ertele",
+    "alarm_idle_phone": "Geri sayım seç", "alarm_run_phone": "Alarm geri sayımı",
+    "install_available": "Zzzapp'i tarayıcı menüsünden yükleyebilirsin.",
+    "install_done": "Zzzapp ana ekrana eklendi."
+})
+STR["nl"].update({
+    "tab_alarm": "Alarm", "alarm_page_title": "Alarm / herinnering",
+    "alarm_start_phone": "Alarm starten", "alarm_pause_phone": "Pauze",
+    "alarm_resume_phone": "Hervatten", "alarm_dismiss_phone": "Sluiten",
+    "alarm_stop_phone": "Alarm stoppen", "alarm_snooze_phone": "5 min uitstellen",
+    "alarm_idle_phone": "Kies een aftelling", "alarm_run_phone": "Alarm aftelling",
+    "install_available": "Installeer Zzzapp via het browsermenu.",
+    "install_done": "Zzzapp is toegevoegd aan je startscherm."
+})
+STR["fr"].update({
+    "tab_alarm": "Alarme", "alarm_page_title": "Alarme / rappel",
+    "alarm_start_phone": "Démarrer l’alarme", "alarm_pause_phone": "Pause",
+    "alarm_resume_phone": "Reprendre", "alarm_dismiss_phone": "Fermer",
+    "alarm_stop_phone": "Arrêter l’alarme", "alarm_snooze_phone": "Reporter de 5 min",
+    "alarm_idle_phone": "Choisir un compte à rebours", "alarm_run_phone": "Compte à rebours",
+    "install_available": "Installez Zzzapp depuis le menu du navigateur.",
+    "install_done": "Zzzapp a été ajouté à votre écran d’accueil."
+})
+
+STR["en"].update({
     "screen_off_failed": "No DDC/CI monitor accepted the power-off command.",
     "screen_wake_failed": "No DDC/CI monitor accepted the wake command.",
     "screen_off_sent": "Screen-off command sent to {count} monitor(s)."
@@ -1010,6 +1047,25 @@ body{height:100vh;height:100dvh;min-height:100svh;min-height:100dvh;justify-cont
 .padwrap{width:100%;height:min(48dvh,420px);min-height:210px;max-height:58dvh;flex:1 1 auto}
 .pad{width:100%}
 .mousebuttons .btn{min-height:50px}
+.install-hint{width:min(100%,560px);flex-shrink:0;text-align:center;color:#c49a54;font-size:10px;line-height:1.35;padding:0 6px}
+.install-hint.hidden{display:none!important}
+.alarm-view{width:100%;max-width:480px;justify-content:flex-start}
+.alarm-card{display:flex;flex-direction:column;align-items:center;gap:clamp(12px,2.4vh,20px);width:100%;padding:12px;
+ border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#191e25,#101318)}
+.alarm-heading{font-size:12px;letter-spacing:1px;font-weight:bold;color:#ffb43c}
+.alarm-clock{font-size:clamp(38px,12vw,64px);font-weight:bold;letter-spacing:1px}
+.alarm-title{width:100%;min-height:48px;border:1px solid #343b46;border-radius:12px;background:#0e1218;color:#f2d5a0;
+ padding:10px 12px;font:15px Consolas,monospace;user-select:text;-webkit-user-select:text}
+.alarm-pickers{display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.alarm-pickers label{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0;text-align:center;color:#9b7a44;font-size:10px}
+.alarm-pickers input{width:100%;min-width:0;min-height:58px;text-align:center;border:1px solid #343b46;border-radius:12px;
+ background:#0e1218;color:#ffb43c;font: bold 26px Consolas,monospace;padding:6px;appearance:textfield}
+.alarm-pickers input::-webkit-inner-spin-button,.alarm-pickers input::-webkit-outer-spin-button{appearance:none;margin:0}
+.alarm-pickers b{font-size:22px;padding-top:16px}
+.alarm-status{font-size:12px;color:#aab1bb;text-align:center;min-height:18px}
+.alarm-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%}
+.alarm-actions .btn{flex:1 1 30%;min-width:92px;font-size:12px;padding:8px 10px}
+.alarm-primary{border-color:#b78029;background:#ffb43c18}
 .key-entry{flex-shrink:0}
 #keyInput{min-height:54px;font-size:16px}
 .key-row .btn{min-height:44px}
@@ -1027,6 +1083,7 @@ body{height:100vh;height:100dvh;min-height:100svh;min-height:100dvh;justify-cont
 }
 </style></head><body>
 <div class="tabs navtabs"><button class="tab on" id="tabTimer">{{tab_timer}}</button><button class="tab" id="tabAlarm">{{tab_alarm}}</button><button class="tab" id="tabTouch">{{tab_touch}}</button><button class="tab" id="tabKeyboard">{{tab_keyboard}}</button></div>
+<div id="installHint" class="install-hint hidden"></div>
 <div id="setup" class="view">
  <div class="tabs"><button class="tab on" id="tdur">{{mode_dur}}</button><button class="tab" id="tclk">{{mode_clk}}</button></div>
  <div class="drums">
@@ -1091,6 +1148,28 @@ body{height:100vh;height:100dvh;min-height:100svh;min-height:100dvh;justify-cont
   </div>
   <div class="touch-note">{{keyboard_note}}<br>{{touch_note}}</div>
  </div>
+ <div id="alarm" class="view alarm-view hidden">
+  <div class="alarm-card">
+   <div class="alarm-heading">{{alarm_page_title}}</div>
+   <div class="alarm-clock" id="phoneAlarmClock">00:01:00</div>
+   <input id="phoneAlarmTitle" class="alarm-title" type="text" maxlength="80"
+    placeholder="{{alarm_placeholder}}" autocomplete="off">
+   <div class="alarm-pickers">
+    <label><span>HH</span><input id="alarmHours" type="number" inputmode="numeric" min="0" max="99" value="0"></label>
+    <b>:</b>
+    <label><span>MM</span><input id="alarmMinutes" type="number" inputmode="numeric" min="0" max="59" value="1"></label>
+    <b>:</b>
+    <label><span>SS</span><input id="alarmSeconds" type="number" inputmode="numeric" min="0" max="59" value="0"></label>
+   </div>
+   <div id="phoneAlarmStatus" class="alarm-status">{{alarm_idle_phone}}</div>
+   <div class="alarm-actions">
+    <button class="btn alarm-primary" id="phoneAlarmToggle">{{alarm_start_phone}}</button>
+    <button class="btn hidden" id="phoneAlarmSnooze">{{alarm_snooze_phone}}</button>
+    <button class="btn stop hidden" id="phoneAlarmStop">{{alarm_stop_phone}}</button>
+   </div>
+   <div class="touch-note">{{touch_note}}</div>
+  </div>
+ </div>
  <div id="status"></div>
 <script>
 const $=s=>document.querySelector(s), ITEM=44;
@@ -1146,10 +1225,12 @@ document.querySelectorAll('#acts .chip').forEach(b=>b.onclick=()=>{action=b.data
 $('#tdur').onclick=()=>setMode('dur');$('#tclk').onclick=()=>setMode('clk');
 
 let running=false,endLocal=0,online=true,curAct='shutdown',activeView='timer';
+let phoneAlarm={active:false,paused:false,ringing:false,remaining:0,title:''},alarmEndLocal=0,pwaNotice='';
 const fmt=s=>pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60);
 async function poll(){
   try{const r=await fetch('state',{cache:'no-store'});const s=await r.json();
-    online=true;running=s.running;curAct=s.action;endLocal=Date.now()+s.remaining*1000}
+    online=true;running=s.running;curAct=s.action;endLocal=Date.now()+s.remaining*1000;
+    phoneAlarm=s.alarm||phoneAlarm;alarmEndLocal=Date.now()+(phoneAlarm.remaining||0)*1000}
   catch(e){online=false}
   render();
 }
@@ -1159,7 +1240,18 @@ function render(){
   $('#run').classList.toggle('hidden',!timerView||!running);
   $('#touch').classList.toggle('hidden',activeView!=='touch');
   $('#keyboard').classList.toggle('hidden',activeView!=='keyboard');
+  $('#alarm').classList.toggle('hidden',activeView!=='alarm');
   let msg='';
+  const alarmRemaining=phoneAlarm.active?Math.max(0,Math.ceil((alarmEndLocal-Date.now())/1000)):(phoneAlarm.remaining||0);
+  $('#phoneAlarmClock').textContent=fmt(alarmRemaining);
+  $('#phoneAlarmStatus').textContent=phoneAlarm.ringing?'{{alarm_ringing}}':
+    phoneAlarm.active?'{{alarm_run_phone}}':phoneAlarm.paused?'{{alarm_paused}}':'{{alarm_idle_phone}}';
+  $('#phoneAlarmToggle').textContent=phoneAlarm.ringing?'{{alarm_dismiss_phone}}':
+    phoneAlarm.active?'{{alarm_pause_phone}}':phoneAlarm.paused?'{{alarm_resume_phone}}':'{{alarm_start_phone}}';
+  $('#phoneAlarmSnooze').classList.toggle('hidden',!phoneAlarm.ringing);
+  $('#phoneAlarmStop').classList.toggle('hidden',!phoneAlarm.active&&!phoneAlarm.paused&&!phoneAlarm.ringing);
+  ['alarmHours','alarmMinutes','alarmSeconds','phoneAlarmTitle'].forEach(id=>{$('#'+id).disabled=phoneAlarm.active||phoneAlarm.ringing});
+  if(pwaNotice)msg=pwaNotice;
   const rem=Math.max(0,Math.ceil((endLocal-Date.now())/1000));
   if(running){
     $('#act').textContent=A[curAct]||'';
@@ -1182,12 +1274,14 @@ function setPhoneView(view){
   }
   activeView=view;
   $('#tabTimer').classList.toggle('on',view==='timer');
+  $('#tabAlarm').classList.toggle('on',view==='alarm');
   $('#tabTouch').classList.toggle('on',view==='touch');
   $('#tabKeyboard').classList.toggle('on',view==='keyboard');
   render();
   if(view==='keyboard')$('#keyInput').focus({preventScroll:true});
 }
 $('#tabTimer').onclick=()=>setPhoneView('timer');
+$('#tabAlarm').onclick=()=>setPhoneView('alarm');
 $('#tabTouch').onclick=()=>setPhoneView('touch');
 $('#tabKeyboard').onclick=()=>setPhoneView('keyboard');
 
@@ -1352,6 +1446,18 @@ $('#rightClick').onclick=()=>postMouse('mouse/click',{button:'right'});
 $('#go').onclick=()=>{const s=seconds();if(s<=0)return;if(mode==='dur')store('dur',s);send('start',{seconds:s,action:action})};
 $('#plus').onclick=()=>send('extend',{seconds:900});
 $('#cancel').onclick=()=>send('cancel');
+$('#phoneAlarmToggle').onclick=()=>{
+  if(phoneAlarm.ringing){send('alarm/stop');return}
+  if(phoneAlarm.active||phoneAlarm.paused){send('alarm/toggle');return}
+  const h=Math.max(0,Math.min(99,parseInt($('#alarmHours').value||'0',10)));
+  const m=Math.max(0,Math.min(59,parseInt($('#alarmMinutes').value||'0',10)));
+  const s=Math.max(0,Math.min(59,parseInt($('#alarmSeconds').value||'0',10)));
+  const seconds=h*3600+m*60+s;
+  if(seconds>0)send('alarm/start',{seconds,title:$('#phoneAlarmTitle').value});
+  else $('#phoneAlarmStatus').textContent='{{alarm_seconds}}';
+};
+$('#phoneAlarmSnooze').onclick=()=>send('alarm/snooze');
+$('#phoneAlarmStop').onclick=()=>send('alarm/stop');
 function flash(b){b.style.background='#ffb43c33';setTimeout(()=>b.style.background='',450)}
 document.querySelectorAll('.wake').forEach(b=>b.onclick=()=>{send('wake');flash(b)});
 document.querySelectorAll('.soff').forEach(b=>b.onclick=()=>{send('screenoff');flash(b)});
@@ -1359,13 +1465,27 @@ document.querySelectorAll('.soff').forEach(b=>b.onclick=()=>{send('screenoff');f
 // Install support: Android's native install prompt appears only on a secure HTTPS origin.
 // On iOS, use Safari's Share menu and choose "Add to Home Screen".
 let installPrompt=null;
+const installHint=$('#installHint');
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+if(isIOS&&!isStandalone){
+  installHint.textContent='{{install_available}}';
+  installHint.classList.remove('hidden');
+}
 window.addEventListener('beforeinstallprompt',event=>{
   event.preventDefault();installPrompt=event;
-  const hint=$('#status');hint.textContent='{{install_available}}';
+  installHint.textContent='{{install_available}}';
+  installHint.classList.remove('hidden');
+  installHint.style.cursor='pointer';
 });
-window.addEventListener('appinstalled',()=>{installPrompt=null;$('#status').textContent='{{install_done}}'});
+installHint.addEventListener('click',async()=>{
+  if(installPrompt){await installPrompt.prompt();installPrompt=null;}
+});
+window.addEventListener('appinstalled',()=>{installPrompt=null;installHint.textContent='{{install_done}}'});
 if('serviceWorker' in navigator && window.isSecureContext){
   navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
+}else if(location.protocol==='http:'&&!['localhost','127.0.0.1'].includes(location.hostname)){
+  pwaNotice='Android PWA install and offline cache need HTTPS; local control still works in the browser.';
 }
 setInterval(render,250);setInterval(poll,2000);poll();
 </script></body></html>"""
