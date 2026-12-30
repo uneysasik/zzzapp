@@ -1631,14 +1631,21 @@ window.addEventListener('appinstalled',()=>{installPrompt=null;installHint.textC
 if('serviceWorker' in navigator && window.isSecureContext){
   navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
 }else if(location.protocol==='http:'&&!['localhost','127.0.0.1'].includes(location.hostname)){
-  pwaNotice='{{pwa_https_note}}';
+  pwaNotice={{pwa_https_note_js}};
 }
 setInterval(render,250);setInterval(poll,2000);poll();
 </script></body></html>"""
 
 
 def render_page():
-    return re.sub(r"\{\{(\w+)\}\}", lambda m: t(m.group(1)), PAGE).replace('lang="en"', f'lang="{LANG}"')
+    # JavaScript string values must be JSON-escaped. The Turkish PWA note contains
+    # an apostrophe (Safari'de); inserting it into a single-quoted JS literal
+    # previously caused a SyntaxError that stopped every mobile control.
+    safe_js_values = {
+        "pwa_https_note_js": json.dumps(t("pwa_https_note"), ensure_ascii=False)
+    }
+    template = PAGE.replace("{{pwa_https_note_js}}", safe_js_values["pwa_https_note_js"])
+    return re.sub(r"\{\{(\w+)\}\}", lambda m: t(m.group(1)), template).replace('lang="en"', f'lang="{LANG}"')
 
 
 def make_handler(token, bridge, page):
