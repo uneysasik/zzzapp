@@ -2799,7 +2799,7 @@ class Main(QWidget):
             return None
 
     def play_alarm_beep(self):
-        if not self.alarm_ringing:
+        if not any(a["state"] == "ringing" for a in self.alarms):
             self.alarm_ring_timer.stop()
             return
         try:
@@ -2847,179 +2847,397 @@ class Main(QWidget):
                 pass
         self._alarm_sound_backend = ""
 
-    def save_alarm_state(self):
-        self.s.setValue("alarm_active", self.alarm_active)
-        self.s.setValue("alarm_paused", self.alarm_paused)
-        self.s.setValue("alarm_ringing", self.alarm_ringing)
-        self.s.setValue("alarm_end_epoch", self.alarm_end_epoch)
-        self.s.setValue("alarm_remaining", self.alarm_remaining)
-        self.s.setValue("alarm_title", self.alarm_title)
-        self.s.sync()
-        SHARED.set_alarm(self.alarm_active, self.alarm_paused, self.alarm_ringing,
-                         self.alarm_end_epoch, self.alarm_remaining, self.alarm_title)
+    def _selected_alarm(self):
+        if not self.selected_alarm_id:
+            return None
+        return next((a for a in self.alarms if a["id"] == self.selected_alarm_id), None)
 
-    def update_alarm_ui(self):
-        if not hasattr(self, "alarm_status_label"):
-            return
-        remaining = max(0, math.ceil(self.alarm_end_epoch - time.time())) if self.alarm_active else self.alarm_remaining
-        clock = f"{remaining // 3600:02d}:{(remaining % 3600) // 60:02d}:{remaining % 60:02d}"
-        if self.alarm_ringing:
-            label = (self.alarm_title + " — " if self.alarm_title else "") + t("alarm_ringing")
-            self.alarm_start_btn.setText(t("alarm_dismiss"))
-            self.alarm_snooze_btn.setVisible(True)
-        elif self.alarm_active:
-            label = t("alarm_running", time=clock)
-            self.alarm_start_btn.setText(t("alarm_pause"))
-            self.alarm_snooze_btn.setVisible(False)
-        elif self.alarm_paused:
-            label = t("alarm_paused", time=clock)
-            self.alarm_start_btn.setText(t("alarm_resume"))
-            self.alarm_snooze_btn.setVisible(False)
-        else:
-            label = self.alarm_title or t("alarm_idle")
-            self.alarm_start_btn.setText(t("alarm_start"))
-            self.alarm_snooze_btn.setVisible(False)
-        self.alarm_status_label.setText(label)
-        locked = self.alarm_active or self.alarm_paused or self.alarm_ringing
-        for drum in (self.alarm_hours, self.alarm_minutes, self.alarm_seconds):
-            drum.locked = locked
-            drum.setCursor(Qt.ArrowCursor if locked else Qt.SizeVerCursor)
-        self.alarm_title_edit.setEnabled(not locked)
+    @staticmethod
+    def _alarm_remaining(alarm):
+        if alarm["state"] == "running":
+            return max(0, math.ceil(float(alarm.get("end_epoch", 0) or 0) - time.time()))
+        return max(0, int(alarm.get("remaining", 0) or 0))
 
-    def restore_alarm(self):
-        self.alarm_title = str(self.s.value("alarm_title", "") or "")[:80]
-        self.alarm_title_edit.setText(self.alarm_title)
-        self.alarm_paused = self.s.value("alarm_paused", False, type=bool)
-        self.alarm_ringing = self.s.value("alarm_ringing", False, type=bool)
-        self.alarm_active = self.s.value("alarm_active", False, type=bool)
-        try:
-            self.alarm_end_epoch = float(self.s.value("alarm_end_epoch", 0) or 0)
-            self.alarm_remaining = max(0, int(self.s.value("alarm_remaining", 0) or 0))
-        except (TypeError, ValueError):
-            self.alarm_end_epoch, self.alarm_remaining = 0.0, 0
-        if self.alarm_active:
+    def _sync_alarm_power_request(self):
+        needs_awake = any(a["state"] in ("running", "ringing") for a in self.alarms)
+        if needs_awake:
             start_alarm_awake_request()
-            self.alarm_remaining = max(0, math.ceil(self.alarm_end_epoch - time.time()))
-            if self.alarm_remaining <= 0:
-                self.trigger_alarm()
-            else:
-                self.alarm_timer.start()
-        elif self.alarm_ringing:
-            start_alarm_awake_request()
-            self.alarm_active = False
-            self.alarm_paused = False
-            self.start_alarm_sound()
         else:
             release_alarm_awake_request()
+
+    def _sync_alarm_sound(self):
+        any_ringing = any(a["state"] == "ringing" for a in self.alarms)
+        if any_ringing:
+            if getattr(self, "_alarm_sound_backend", "") == "":
+                self.start_alarm_sound()
+        else:
+            self.stop_alarm_sound()
+
+    def _sync_shared_alarms(self):
+        SHARED.set_alarms(self.alarms, self.selected_alarm_id)
+
+    def save_alarm_state(self):
+        payload = []
+        for alarm in self.alarms:
+            payload.append({
+                "id": alarm["id"],
+                "title": alarm["title"],
+                "duration": int(alarm["duration"]),
+                "remaining": self._alarm_remaining(alarm),
+                "end_epoch": float(alarm.get("end_epoch", 0) or 0),
+                "state": alarm["state"]
+            })
+        self.s.setValue("alarms_json", json.dumps(payload, ensure_ascii=False))
+        self.s.setValue("selected_alarm_id", self.selected_alarm_id or "")
+
+        # Keep the original single-alarm keys in sync for backwards compatibility.
+        selected = self._selected_alarm()
+        if selected:
+            self.s.setValue("alarm_active", selected["state"] == "running")
+            self.s.setValue("alarm_paused", selected["state"] == "paused")
+            self.s.setValue("alarm_ringing", selected["state"] == "ringing")
+            self.s.setValue("alarm_end_epoch", selected.get("end_epoch", 0))
+            self.s.setValue("alarm_remaining", self._alarm_remaining(selected))
+            self.s.setValue("alarm_title", selected["title"])
+        else:
+            for key, value in (
+                ("alarm_active", False), ("alarm_paused", False), ("alarm_ringing", False),
+                ("alarm_end_epoch", 0), ("alarm_remaining", 0), ("alarm_title", "")
+            ):
+                self.s.setValue(key, value)
+        self.s.sync()
+        self._sync_shared_alarms()
+
+    def _alarm_state_label(self, state):
+        return {
+            "running": t("alarm_status_running"),
+            "paused": t("alarm_status_paused"),
+            "ringing": t("alarm_status_ringing"),
+            "ready": t("alarm_status_ready")
+        }.get(state, t("alarm_status_ready"))
+
+    def _refresh_alarm_list(self):
+        if not hasattr(self, "alarm_list"):
+            return
+        selected_id = self.selected_alarm_id
+        self.alarm_list.blockSignals(True)
+        self.alarm_list.clear()
+        selected_item = None
+        for alarm in self.alarms:
+            remaining = self._alarm_remaining(alarm)
+            clock = f"{remaining // 3600:02d}:{(remaining % 3600) // 60:02d}:{remaining % 60:02d}"
+            title = alarm["title"] or t("alarm_placeholder")
+            item = QListWidgetItem(
+                f"{title}  ·  {clock}  ·  {self._alarm_state_label(alarm['state'])}"
+            )
+            item.setData(Qt.UserRole, alarm["id"])
+            self.alarm_list.addItem(item)
+            if alarm["id"] == selected_id:
+                selected_item = item
+        if selected_item:
+            self.alarm_list.setCurrentItem(selected_item)
+        self.alarm_list.blockSignals(False)
+
+    def select_alarm(self, alarm_id, load_form=True):
+        if alarm_id and not any(a["id"] == alarm_id for a in self.alarms):
+            return False
+        self.selected_alarm_id = alarm_id or None
+        alarm = self._selected_alarm()
+        if load_form and alarm:
+            self.alarm_title_edit.setText(alarm["title"])
+            duration = max(1, int(alarm["duration"]))
+            self.alarm_hours.setValue(min(99, duration // 3600))
+            self.alarm_minutes.setValue((duration % 3600) // 60)
+            self.alarm_seconds.setValue(duration % 60)
+        elif load_form and not alarm:
+            self.alarm_title_edit.clear()
+            self.alarm_hours.setValue(0)
+            self.alarm_minutes.setValue(1)
+            self.alarm_seconds.setValue(0)
+        self._refresh_alarm_list()
+        self.update_alarm_ui()
+        self.s.setValue("selected_alarm_id", self.selected_alarm_id or "")
+        self._sync_shared_alarms()
+        return True
+
+    def on_alarm_list_selection_changed(self, current, _previous):
+        if not current:
+            return
+        alarm_id = str(current.data(Qt.UserRole) or "")
+        if alarm_id and alarm_id != self.selected_alarm_id:
+            self.select_alarm(alarm_id)
+
+    def alarm_total_from_drums(self):
+        return (self.alarm_hours.value() * 3600
+                + self.alarm_minutes.value() * 60
+                + self.alarm_seconds.value())
+
+    def add_alarm_from_form(self):
+        total = self.alarm_total_from_drums()
+        if total < 1:
+            self.alarm_selected_label.setText(t("alarm_seconds"))
+            return False
+        title = self.alarm_title_edit.text().strip()[:80]
+        if not title:
+            title = t("alarm_name_default", number=len(self.alarms) + 1)
+        return self.start_alarm(total, title)
+
+    def restore_alarm(self):
+        self.alarms = []
+        raw = self.s.value("alarms_json", "")
+        if raw:
+            try:
+                stored = json.loads(str(raw))
+                if isinstance(stored, list):
+                    for row in stored[:50]:
+                        if not isinstance(row, dict):
+                            continue
+                        state = str(row.get("state", "ready"))
+                        if state not in ("ready", "running", "paused", "ringing"):
+                            state = "ready"
+                        duration = max(1, min(359999, int(row.get("duration", 60) or 60)))
+                        remaining = max(0, min(359999, int(row.get("remaining", duration) or 0)))
+                        end_epoch = float(row.get("end_epoch", 0) or 0)
+                        if state == "running" and end_epoch <= time.time():
+                            state = "ringing"
+                            remaining = 0
+                        self.alarms.append({
+                            "id": str(row.get("id") or secrets.token_hex(4))[:32],
+                            "title": str(row.get("title", ""))[:80],
+                            "duration": duration,
+                            "remaining": remaining if state != "running" else max(0, math.ceil(end_epoch - time.time())),
+                            "end_epoch": end_epoch if state == "running" else 0.0,
+                            "state": state
+                        })
+            except Exception as exc:
+                _power_debug(f"Alarm list restore failed: {exc!r}")
+                self.alarms = []
+
+        # One-time migration from the old single-alarm settings.
+        if not self.alarms and self.s.contains("alarm_active"):
+            try:
+                active = self.s.value("alarm_active", False, type=bool)
+                paused = self.s.value("alarm_paused", False, type=bool)
+                ringing = self.s.value("alarm_ringing", False, type=bool)
+                remaining = max(0, int(self.s.value("alarm_remaining", 60) or 0))
+                end_epoch = float(self.s.value("alarm_end_epoch", 0) or 0)
+                title = str(self.s.value("alarm_title", "") or "")[:80]
+                if active or paused or ringing or title:
+                    state = "ringing" if ringing else "paused" if paused else "running" if active else "ready"
+                    duration = max(1, remaining or 60)
+                    if state == "running" and end_epoch <= time.time():
+                        state, remaining = "ringing", 0
+                    self.alarms.append({
+                        "id": "legacy-alarm", "title": title or t("alarm_name_default", number=1),
+                        "duration": duration, "remaining": remaining,
+                        "end_epoch": end_epoch if state == "running" else 0.0, "state": state
+                    })
+            except Exception as exc:
+                _power_debug(f"Legacy alarm migration failed: {exc!r}")
+
+        saved_id = str(self.s.value("selected_alarm_id", "") or "")
+        self.selected_alarm_id = saved_id if any(a["id"] == saved_id for a in self.alarms) else (
+            self.alarms[0]["id"] if self.alarms else None
+        )
+        self.select_alarm(self.selected_alarm_id, load_form=True)
+        if any(a["state"] == "running" for a in self.alarms):
+            self.alarm_timer.start()
+        self._sync_alarm_power_request()
+        self._sync_alarm_sound()
         self.update_alarm_ui()
         self.save_alarm_state()
 
-    def alarm_total_from_drums(self):
-        return self.alarm_hours.value * 3600 + self.alarm_minutes.value * 60 + self.alarm_seconds.value
+    def update_alarm_ui(self):
+        if not hasattr(self, "alarm_clock_label"):
+            return
+        alarm = self._selected_alarm()
+        if not alarm:
+            self.alarm_selected_label.setText(t("alarm_no_selection"))
+            self.alarm_clock_label.setText("--:--:--")
+            self.alarm_start_btn.setText(t("alarm_start"))
+            self.alarm_start_btn.setEnabled(False)
+            self.alarm_snooze_btn.setVisible(False)
+            self.alarm_stop_btn.setVisible(False)
+            self.alarm_delete_btn.setEnabled(False)
+            self._refresh_alarm_list()
+            self._sync_shared_alarms()
+            return
+
+        remaining = self._alarm_remaining(alarm)
+        clock = f"{remaining // 3600:02d}:{(remaining % 3600) // 60:02d}:{remaining % 60:02d}"
+        self.alarm_selected_label.setText(alarm["title"] or t("alarm_placeholder"))
+        self.alarm_clock_label.setText(clock)
+        state = alarm["state"]
+        if state == "ringing":
+            self.alarm_start_btn.setText(t("alarm_dismiss"))
+        elif state == "running":
+            self.alarm_start_btn.setText(t("alarm_pause"))
+        elif state == "paused":
+            self.alarm_start_btn.setText(t("alarm_resume"))
+        else:
+            self.alarm_start_btn.setText(t("alarm_start"))
+        self.alarm_start_btn.setEnabled(True)
+        self.alarm_snooze_btn.setVisible(state == "ringing")
+        self.alarm_stop_btn.setVisible(state in ("running", "paused", "ringing"))
+        self.alarm_delete_btn.setEnabled(True)
+        self._refresh_alarm_list()
+        self._sync_shared_alarms()
 
     def toggle_alarm(self):
-        if self.alarm_ringing:
-            self.stop_alarm()
-        elif self.alarm_active:
+        alarm = self._selected_alarm()
+        if not alarm:
+            return
+        state = alarm["state"]
+        if state == "running":
             self.pause_alarm()
-        elif self.alarm_paused:
+        elif state == "paused":
             self.resume_alarm()
+        elif state == "ringing":
+            self.stop_alarm()
         else:
-            self.start_alarm()
+            self._start_selected_alarm()
+
+    def _start_selected_alarm(self):
+        alarm = self._selected_alarm()
+        if not alarm:
+            return
+        remaining = max(1, int(alarm.get("remaining", alarm["duration"]) or alarm["duration"]))
+        alarm["remaining"] = remaining
+        alarm["end_epoch"] = time.time() + remaining
+        alarm["state"] = "running"
+        self.alarm_timer.start()
+        self._sync_alarm_power_request()
+        self.save_alarm_state()
+        self.update_alarm_ui()
 
     def start_alarm(self, total=None, title=None):
         total = self.alarm_total_from_drums() if total is None else int(total)
         if total < 1:
-            self.alarm_status_label.setText(t("alarm_seconds"))
+            self.alarm_selected_label.setText(t("alarm_seconds"))
             return False
-        self.stop_alarm_sound()
-        self.alarm_title = (self.alarm_title_edit.text() if title is None else str(title))[:80].strip()
-        self.alarm_title_edit.setText(self.alarm_title)
-        self.alarm_remaining = total
-        self.alarm_end_epoch = time.time() + total
-        self.alarm_active = True
-        self.alarm_paused = False
-        self.alarm_ringing = False
-        start_alarm_awake_request()
+        label = (self.alarm_title_edit.text() if title is None else str(title))[:80].strip()
+        if not label:
+            label = t("alarm_name_default", number=len(self.alarms) + 1)
+        alarm = {
+            "id": secrets.token_hex(6),
+            "title": label,
+            "duration": total,
+            "remaining": total,
+            "end_epoch": time.time() + total,
+            "state": "running"
+        }
+        self.alarms.append(alarm)
+        self.selected_alarm_id = alarm["id"]
+        self.alarm_title_edit.setText(label)
         self.alarm_timer.start()
+        self._sync_alarm_power_request()
+        self._refresh_alarm_list()
         self.save_alarm_state()
         self.update_alarm_ui()
         return True
 
     def pause_alarm(self):
-        if not self.alarm_active:
+        alarm = self._selected_alarm()
+        if not alarm or alarm["state"] != "running":
             return
-        self.alarm_remaining = max(0, math.ceil(self.alarm_end_epoch - time.time()))
-        self.alarm_active = False
-        self.alarm_paused = self.alarm_remaining > 0
-        self.alarm_timer.stop()
-        release_alarm_awake_request()
+        alarm["remaining"] = self._alarm_remaining(alarm)
+        alarm["end_epoch"] = 0.0
+        alarm["state"] = "paused" if alarm["remaining"] > 0 else "ringing"
+        if alarm["state"] == "ringing":
+            self._sync_alarm_sound()
+        if not any(a["state"] == "running" for a in self.alarms):
+            self.alarm_timer.stop()
+        self._sync_alarm_power_request()
         self.save_alarm_state()
         self.update_alarm_ui()
 
     def resume_alarm(self):
-        if not self.alarm_paused or self.alarm_remaining <= 0:
-            return self.start_alarm()
-        self.alarm_end_epoch = time.time() + self.alarm_remaining
-        self.alarm_active = True
-        self.alarm_paused = False
-        start_alarm_awake_request()
+        alarm = self._selected_alarm()
+        if not alarm or alarm["state"] != "paused":
+            return
+        remaining = max(1, int(alarm.get("remaining", 0) or 0))
+        alarm["end_epoch"] = time.time() + remaining
+        alarm["state"] = "running"
         self.alarm_timer.start()
+        self._sync_alarm_power_request()
         self.save_alarm_state()
         self.update_alarm_ui()
 
     def stop_alarm(self):
-        self.alarm_timer.stop()
-        self.stop_alarm_sound()
-        self.alarm_active = self.alarm_paused = self.alarm_ringing = False
-        release_alarm_awake_request()
-        self.alarm_end_epoch = 0.0
-        self.alarm_remaining = 0
-        self.alarm_title = ""
-        self.alarm_title_edit.clear()
+        alarm = self._selected_alarm()
+        if not alarm:
+            return
+        alarm["state"] = "ready"
+        alarm["remaining"] = alarm["duration"]
+        alarm["end_epoch"] = 0.0
+        if not any(a["state"] == "running" for a in self.alarms):
+            self.alarm_timer.stop()
+        self._sync_alarm_power_request()
+        self._sync_alarm_sound()
         self.save_alarm_state()
         self.update_alarm_ui()
 
     def snooze_alarm(self):
-        if not self.alarm_ringing:
+        alarm = self._selected_alarm()
+        if not alarm or alarm["state"] != "ringing":
             return
-        self.stop_alarm_sound()
-        self.alarm_ringing = False
-        self.alarm_paused = False
-        self.alarm_active = True
-        start_alarm_awake_request()
-        self.alarm_remaining = 5 * 60
-        self.alarm_end_epoch = time.time() + self.alarm_remaining
+        alarm["remaining"] = 5 * 60
+        alarm["end_epoch"] = time.time() + alarm["remaining"]
+        alarm["state"] = "running"
         self.alarm_timer.start()
+        self._sync_alarm_power_request()
+        self._sync_alarm_sound()
         self.save_alarm_state()
         self.update_alarm_ui()
 
-    def trigger_alarm(self):
-        self.alarm_timer.stop()
-        start_alarm_awake_request()
-        self.alarm_active = False
-        self.alarm_paused = False
-        self.alarm_ringing = True
-        self.alarm_remaining = 0
+    def delete_selected_alarm(self):
+        alarm = self._selected_alarm()
+        if not alarm:
+            return
+        self.alarms = [a for a in self.alarms if a["id"] != alarm["id"]]
+        self.selected_alarm_id = self.alarms[-1]["id"] if self.alarms else None
+        if not any(a["state"] == "running" for a in self.alarms):
+            self.alarm_timer.stop()
+        self._sync_alarm_power_request()
+        self._sync_alarm_sound()
+        self.select_alarm(self.selected_alarm_id, load_form=True)
         self.save_alarm_state()
-        self.start_alarm_sound()
-        title = self.alarm_title or t("page_alarm")
+        self.update_alarm_ui()
+
+    def remote_alarm_select(self, alarm_id):
+        self.select_alarm(alarm_id, load_form=True)
+
+    def trigger_alarm(self, alarm):
+        alarm["state"] = "ringing"
+        alarm["remaining"] = 0
+        alarm["end_epoch"] = 0.0
+        self._sync_alarm_power_request()
+        self._sync_alarm_sound()
+        title = alarm["title"] or t("page_alarm")
         self.tray.showMessage(APP, f"{title} — {t('alarm_ringing')}",
                               QSystemTrayIcon.Critical, 10000)
-        self.bring_front()
-        self.show_page(1)
-        self.update_alarm_ui()
+        if alarm["id"] == self.selected_alarm_id:
+            self.bring_front()
+            self.show_page(1)
 
     def alarm_tick(self):
-        if not self.alarm_active:
+        changed = False
+        now = time.time()
+        for alarm in self.alarms:
+            if alarm["state"] != "running":
+                continue
+            remaining = max(0, math.ceil(float(alarm["end_epoch"]) - now))
+            alarm["remaining"] = remaining
+            if remaining <= 0:
+                self.trigger_alarm(alarm)
+                changed = True
+        if not any(a["state"] == "running" for a in self.alarms):
             self.alarm_timer.stop()
-            return
-        self.alarm_remaining = max(0, math.ceil(self.alarm_end_epoch - time.time()))
-        if self.alarm_remaining <= 0:
-            self.trigger_alarm()
+        if changed:
+            self.save_alarm_state()
         else:
-            self.update_alarm_ui()
-
+            self._sync_shared_alarms()
+        self.update_alarm_ui()
 
     def set_action(self, a):
         if a in ACTIONS:
