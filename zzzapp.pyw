@@ -1644,27 +1644,26 @@ def render_page():
     # every placeholder inside the script instead of interpolating raw text.
     head, marker, remainder = PAGE.partition("<script>")
     if not marker:
-        return re.sub(r"\\{\\{(\\w+)\\}\\}", lambda m: t(m.group(1)), PAGE).replace('lang="en"', f'lang="{LANG}"')
+        return re.sub(r"\{\{(\w+)\}\}", lambda m: t(m.group(1)), PAGE).replace('lang="en"', f'lang="{LANG}"')
     script, end_marker, tail = remainder.partition("</script>")
     if not end_marker:
-        return re.sub(r"\\{\\{(\\w+)\\}\\}", lambda m: t(m.group(1)), PAGE).replace('lang="en"', f'lang="{LANG}"')
+        return re.sub(r"\{\{(\w+)\}\}", lambda m: t(m.group(1)), PAGE).replace('lang="en"', f'lang="{LANG}"')
 
     # Replace quoted placeholders first, removing their surrounding quotes.
     script = re.sub(
-        r"""(['"])\\{\\{(\\w+)\\}\\}\\1""",
+        r"""(['"])\{\{(\w+)\}\}\1""",
         lambda m: json.dumps(t(m.group(2)), ensure_ascii=False),
         script
     )
     # Also handle placeholders deliberately written as unquoted JS expressions.
     script = re.sub(
-        r"\\{\\{(\\w+)\\}\\}",
+        r"\{\{(\w+)\}\}",
         lambda m: json.dumps(t(m.group(1)), ensure_ascii=False),
         script
     )
-    head = re.sub(r"\\{\\{(\\w+)\\}\\}", lambda m: t(m.group(1)), head)
-    tail = re.sub(r"\\{\\{(\\w+)\\}\\}", lambda m: t(m.group(1)), tail)
+    head = re.sub(r"\{\{(\w+)\}\}", lambda m: t(m.group(1)), head)
+    tail = re.sub(r"\{\{(\w+)\}\}", lambda m: t(m.group(1)), tail)
     return (head + "<script>" + script + "</script>" + tail).replace('lang="en"', f'lang="{LANG}"')
-
 
 def make_handler(token, bridge, page):
     prefix = f"/{token}/"
