@@ -7,7 +7,7 @@ Zzzapp is a lightweight Windows utility for scheduling power actions with a simp
 - Countdown and clock-time scheduling.
 - Windows actions: shut down, sleep, hibernate, restart, lock, and sign out.
 - Optional gradual volume reduction before the scheduled action.
-- Optional screen-off timer.
+- Optional screen-off timer plus a compact red/green monitor toggle in the desktop toolbar; the icon switches to green only after a compatible monitor accepts the safe DDC/CI power-off command.
 - Compact one-tap 15 / 30 / 45 / 60 minute presets on the main timer page, with +5 / +15 / +30 minute extensions while it is running.
 - Multiple independent alarm / reminder countdowns, each with its own title and state. The HH / MM / SS rotary drums show the selected reminder’s live remaining time. Use the “New reminder” row to configure another timer while others continue running; pause/resume, snooze for 5 minutes, reset, or delete reminders.
 - Phone control through a QR code: manage the main timer, create and select multiple reminders, wake or turn off compatible external monitors through DDC/CI, use the phone as a touchpad, and type into the active Windows window with the phone keyboard. The touchpad supports pointer movement, tap-to-click, double-tap-to-open, hold-and-drag, left/right click, and a slim integrated scroll strip. The keyboard supports Unicode text, Turkish characters, navigation keys, Enter, Tab, Backspace, Delete, and modifier shortcuts.
@@ -72,7 +72,7 @@ Zzzapp, Windows bilgisayarınızı geri sayım veya belirli bir saate göre kapa
 - Geri sayım ve saat bazlı zamanlama.
 - Bilgisayarı kapatma, uyku, hazırda bekletme, yeniden başlatma, kilitleme ve oturumu kapatma.
 - Zamanlanan işlemden önce isteğe bağlı kademeli ses kısma.
-- İsteğe bağlı ekran kapatma zamanlayıcısı.
+- İsteğe bağlı ekran kapatma zamanlayıcısı ve üst araç çubuğunda kırmızı ekranı kapat / yeşil ekranı aç simgesi. Simge yalnızca uyumlu monitör güvenli DDC/CI kapatma komutunu kabul ettiğinde yeşile döner.
 - Ana sayfada küçük hızlı süre düğmeleri ve çalışan zamanlayıcıya +5 / +15 / +30 dakika ekleme.
 - Birden fazla bağımsız alarm / hatırlatıcı oluşturma; her birini listeden seçip büyük geri sayım ekranında izleme. Birden fazla sayaç aynı anda çalışabilir. Duraklatma, devam ettirme, 5 dakika erteleme, sıfırlama ve silme desteği.
 - QR koduyla telefondan kontrol: zamanlayıcıyı yönetme, ekranı uyandırma/kapatma, touchpad ile fareyi kullanma ve telefon klavyesiyle etkin Windows penceresine yazı yazma.
