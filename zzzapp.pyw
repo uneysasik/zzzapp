@@ -1631,21 +1631,39 @@ window.addEventListener('appinstalled',()=>{installPrompt=null;installHint.textC
 if('serviceWorker' in navigator && window.isSecureContext){
   navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
 }else if(location.protocol==='http:'&&!['localhost','127.0.0.1'].includes(location.hostname)){
-  pwaNotice={{pwa_https_note_js}};
+  pwaNotice={{pwa_https_note}};
 }
 setInterval(render,250);setInterval(poll,2000);poll();
 </script></body></html>"""
 
 
 def render_page():
-    # JavaScript string values must be JSON-escaped. The Turkish PWA note contains
-    # an apostrophe (Safari'de); inserting it into a single-quoted JS literal
-    # previously caused a SyntaxError that stopped every mobile control.
-    safe_js_values = {
-        "pwa_https_note_js": json.dumps(t("pwa_https_note"), ensure_ascii=False)
-    }
-    template = PAGE.replace("{{pwa_https_note_js}}", safe_js_values["pwa_https_note_js"])
-    return re.sub(r"\{\{(\w+)\}\}", lambda m: t(m.group(1)), template).replace('lang="en"', f'lang="{LANG}"')
+    # HTML text and JavaScript string literals need different escaping.
+    # A translated label may contain apostrophes, quotes or line breaks.
+    # JSON string literals are valid JavaScript string literals, so serialize
+    # every placeholder inside the script instead of interpolating raw text.
+    head, marker, remainder = PAGE.partition("<script>")
+    if not marker:
+        return re.sub(r"\\{\\{(\\w+)\\}\\}", lambda m: t(m.group(1)), PAGE).replace('lang="en"', f'lang="{LANG}"')
+    script, end_marker, tail = remainder.partition("</script>")
+    if not end_marker:
+        return re.sub(r"\\{\\{(\\w+)\\}\\}", lambda m: t(m.group(1)), PAGE).replace('lang="en"', f'lang="{LANG}"')
+
+    # Replace quoted placeholders first, removing their surrounding quotes.
+    script = re.sub(
+        r"""(['"])\\{\\{(\\w+)\\}\\}\\1""",
+        lambda m: json.dumps(t(m.group(2)), ensure_ascii=False),
+        script
+    )
+    # Also handle placeholders deliberately written as unquoted JS expressions.
+    script = re.sub(
+        r"\\{\\{(\\w+)\\}\\}",
+        lambda m: json.dumps(t(m.group(1)), ensure_ascii=False),
+        script
+    )
+    head = re.sub(r"\\{\\{(\\w+)\\}\\}", lambda m: t(m.group(1)), head)
+    tail = re.sub(r"\\{\\{(\\w+)\\}\\}", lambda m: t(m.group(1)), tail)
+    return (head + "<script>" + script + "</script>" + tail).replace('lang="en"', f'lang="{LANG}"')
 
 
 def make_handler(token, bridge, page):
