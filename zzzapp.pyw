@@ -281,6 +281,11 @@ STR["fr"].update({
     "install_done": "Zzzapp a été ajouté à votre écran d’accueil."
 })
 
+STR["en"].update({"alarm_paused_phone": "Paused"})
+STR["tr"].update({"alarm_paused_phone": "Duraklatıldı"})
+STR["nl"].update({"alarm_paused_phone": "Gepauzeerd"})
+STR["fr"].update({"alarm_paused_phone": "En pause"})
+
 STR["en"].update({
     "screen_off_failed": "No DDC/CI monitor accepted the power-off command.",
     "screen_wake_failed": "No DDC/CI monitor accepted the wake command.",
@@ -1245,7 +1250,7 @@ function render(){
   const alarmRemaining=phoneAlarm.active?Math.max(0,Math.ceil((alarmEndLocal-Date.now())/1000)):(phoneAlarm.remaining||0);
   $('#phoneAlarmClock').textContent=fmt(alarmRemaining);
   $('#phoneAlarmStatus').textContent=phoneAlarm.ringing?'{{alarm_ringing}}':
-    phoneAlarm.active?'{{alarm_run_phone}}':phoneAlarm.paused?'{{alarm_paused}}':'{{alarm_idle_phone}}';
+    phoneAlarm.active?'{{alarm_run_phone}}':phoneAlarm.paused?'{{alarm_paused_phone}}':'{{alarm_idle_phone}}';
   $('#phoneAlarmToggle').textContent=phoneAlarm.ringing?'{{alarm_dismiss_phone}}':
     phoneAlarm.active?'{{alarm_pause_phone}}':phoneAlarm.paused?'{{alarm_resume_phone}}':'{{alarm_start_phone}}';
   $('#phoneAlarmSnooze').classList.toggle('hidden',!phoneAlarm.ringing);
