@@ -1712,7 +1712,10 @@ $('#phoneAlarmToggle').onclick=()=>{
 };
 $('#phoneAlarmSnooze').onclick=()=>send('alarm/snooze');
 $('#phoneAlarmStop').onclick=()=>send('alarm/stop');
-$('#phoneAlarmList').onchange=()=>send('alarm/select',{id:$('#phoneAlarmList').value});
+$('#phoneAlarmList').onchange=()=>{
+  selectedAlarmId=$('#phoneAlarmList').value;
+  send('alarm/select',{id:selectedAlarmId});
+};
 function flash(b){b.style.background='#ffb43c33';setTimeout(()=>b.style.background='',450)}
 document.querySelectorAll('.wake').forEach(b=>b.onclick=()=>{send('wake');flash(b)});
 document.querySelectorAll('.soff').forEach(b=>b.onclick=()=>{send('screenoff');flash(b)});
@@ -2955,6 +2958,8 @@ class Main(QWidget):
                 selected_item = item
         if selected_item and self.alarm_list.currentItem() is not selected_item:
             self.alarm_list.setCurrentItem(selected_item)
+        elif selected_item is None:
+            self.alarm_list.setCurrentRow(-1)
         self.alarm_list.blockSignals(False)
 
     def select_alarm(self, alarm_id, load_form=True):
