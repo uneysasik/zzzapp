@@ -45,7 +45,7 @@ except Exception:
     QSoundEffect = None
 
 APP = "Zzzapp"
-VERSION = "1.4.1"
+VERSION = "1.4.2"
 # Güncelleme denetimi için latest.json adresi (https). Boşsa özellik kapalı kalır.
 # Örnek: "https://raw.githubusercontent.com/KULLANICI/zzzapp/main/latest.json"
 UPDATE_URL = "https://raw.githubusercontent.com/uneysasik/zzzapp/main/latest.json"
@@ -305,28 +305,28 @@ STR["fr"].update({
 })
 
 STR["en"].update({
-    "screen_off_failed": "No DDC/CI monitor accepted the power-off command.",
-    "screen_wake_failed": "No DDC/CI monitor accepted the wake command.",
-    "screen_off_sent": "Screen standby/off command sent to {count} monitor(s).",
-    "screen_wake_sent": "Wake command sent to {count} monitor(s)."
+    "screen_off_failed": "Windows did not accept the display-off request.",
+    "screen_wake_failed": "Windows did not accept the display-on request.",
+    "screen_off_sent": "Windows display-off request queued.",
+    "screen_wake_sent": "Windows display-on request queued."
 })
 STR["tr"].update({
-    "screen_off_failed": "DDC/CI üzerinden ekran kapatma komutunu kabul eden monitör bulunamadı.",
-    "screen_wake_failed": "DDC/CI üzerinden uyandırma komutunu kabul eden monitör bulunamadı.",
-    "screen_off_sent": "{count} monitöre ekran bekleme/kapama komutu gönderildi.",
-    "screen_wake_sent": "{count} monitöre uyandırma komutu gönderildi."
+    "screen_off_failed": "Windows ekran kapatma isteğini kabul etmedi.",
+    "screen_wake_failed": "Windows ekran açma isteğini kabul etmedi.",
+    "screen_off_sent": "Ekran kapatma isteği Windows'a iletildi.",
+    "screen_wake_sent": "Ekran açma isteği Windows'a iletildi."
 })
 STR["nl"].update({
-    "screen_off_failed": "Geen DDC/CI-monitor heeft het uitschakelcommando geaccepteerd.",
-    "screen_wake_failed": "Geen DDC/CI-monitor heeft het wekcommando geaccepteerd.",
-    "screen_off_sent": "Stand-by-/uitschakelcommando verzonden naar {count} monitor(en).",
-    "screen_wake_sent": "Wekcommando verzonden naar {count} monitor(en)."
+    "screen_off_failed": "Windows heeft het verzoek om het scherm uit te schakelen niet geaccepteerd.",
+    "screen_wake_failed": "Windows heeft het verzoek om het scherm in te schakelen niet geaccepteerd.",
+    "screen_off_sent": "Windows heeft het verzoek om het scherm uit te schakelen in de wachtrij geplaatst.",
+    "screen_wake_sent": "Windows heeft het verzoek om het scherm in te schakelen in de wachtrij geplaatst."
 })
 STR["fr"].update({
-    "screen_off_failed": "Aucun écran DDC/CI n’a accepté la commande d’arrêt.",
-    "screen_wake_failed": "Aucun écran DDC/CI n’a accepté la commande de réveil.",
-    "screen_off_sent": "Commande de veille/d’arrêt envoyée à {count} écran(s).",
-    "screen_wake_sent": "Commande de réveil envoyée à {count} écran(s)."
+    "screen_off_failed": "Windows n’a pas accepté la demande d’extinction de l’écran.",
+    "screen_wake_failed": "Windows n’a pas accepté la demande de rallumage de l’écran.",
+    "screen_off_sent": "La demande d’extinction de l’écran a été mise en file par Windows.",
+    "screen_wake_sent": "La demande de rallumage de l’écran a été mise en file par Windows."
 })
 
 # QR ile açılan sayfa artık fare kontrolü de sunar; bağlantının güvenlik uyarısını açıkça göster.
@@ -488,23 +488,13 @@ def fw_fix(port):
         return False
 
 
-# Windows power management + direct physical-monitor control (DDC/CI).
-ES_CONTINUOUS = 0x80000000
-ES_SYSTEM_REQUIRED = 0x00000001
-ES_DISPLAY_REQUIRED = 0x00000002
-_POWER_REQUEST_DISPLAY_REQUIRED = 0
+# Windows display power messages and alarm power management.
 _POWER_REQUEST_SYSTEM_REQUIRED = 1
 _POWER_REQUEST_CONTEXT_SIMPLE_STRING = 0x00000001
-_POWER_REQUEST_HANDLE = None
-_POWER_REQUEST_ACTIVE = False
 _ALARM_POWER_REQUEST_HANDLE = None
 _ALARM_POWER_REQUEST_ACTIVE = False
-_SCREEN_OFF_HOLD_ACTIVE = False
+_SCREEN_OFF_TRACK_INPUT = False
 _SCREEN_OFF_LAST_INPUT = None
-_SCREEN_LAST_DDC_MODE = None
-_DDC_POWER_FEATURE = 0xD6
-_DDC_POWER_ON = 0x01
-_DDC_POWER_OFF = 0x04  # MCCS DPMS Off; avoid 0x05 (hard power-off).
 
 
 class _REASON_CONTEXT_UNION(ctypes.Union):
@@ -521,11 +511,6 @@ class _LASTINPUTINFO(ctypes.Structure):
     _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
 
 
-class _PHYSICAL_MONITOR(ctypes.Structure):
-    _fields_ = [("hPhysicalMonitor", wintypes.HANDLE),
-                ("szPhysicalMonitorDescription", wintypes.WCHAR * 128)]
-
-
 def _power_debug(message):
     try:
         root = Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / APP
@@ -534,103 +519,6 @@ def _power_debug(message):
             log.write(f"{datetime.now().isoformat(timespec='seconds')} {message}\n")
     except Exception:
         pass
-
-
-def _set_execution_state(flags):
-    if not IS_WIN:
-        return 0
-    try:
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        fn = kernel32.SetThreadExecutionState
-        fn.argtypes = [wintypes.DWORD]
-        fn.restype = wintypes.DWORD
-        result = int(fn(wintypes.DWORD(flags)))
-        if not result:
-            _power_debug(f"SetThreadExecutionState FAILED flags=0x{flags:08X} winerr={ctypes.get_last_error()}")
-        return result
-    except Exception as exc:
-        _power_debug(f"SetThreadExecutionState EXCEPTION {exc!r}")
-        return 0
-
-
-def _start_power_request():
-    global _POWER_REQUEST_HANDLE, _POWER_REQUEST_ACTIVE
-    if not IS_WIN:
-        return False
-    if _POWER_REQUEST_HANDLE is not None and _POWER_REQUEST_ACTIVE:
-        return True
-    try:
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        create = kernel32.PowerCreateRequest
-        create.argtypes = [ctypes.POINTER(_REASON_CONTEXT)]
-        create.restype = wintypes.HANDLE
-        set_request = kernel32.PowerSetRequest
-        set_request.argtypes = [wintypes.HANDLE, ctypes.c_int]
-        set_request.restype = wintypes.BOOL
-        context = _REASON_CONTEXT()
-        context.Version = 0
-        context.Flags = _POWER_REQUEST_CONTEXT_SIMPLE_STRING
-        context.SimpleReasonString = "Zzzapp: keep Windows awake while an external display is off"
-        handle = create(ctypes.byref(context))
-        if not handle or handle == wintypes.HANDLE(-1).value:
-            _power_debug(f"PowerCreateRequest FAILED winerr={ctypes.get_last_error()}")
-            return False
-        if not set_request(handle, _POWER_REQUEST_SYSTEM_REQUIRED):
-            error = ctypes.get_last_error()
-            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-            kernel32.CloseHandle.restype = wintypes.BOOL
-            kernel32.CloseHandle(handle)
-            _power_debug(f"PowerSetRequest(SystemRequired) FAILED winerr={error}")
-            return False
-        if not set_request(handle, _POWER_REQUEST_DISPLAY_REQUIRED):
-            error = ctypes.get_last_error()
-            clear = kernel32.PowerClearRequest
-            clear.argtypes = [wintypes.HANDLE, ctypes.c_int]
-            clear.restype = wintypes.BOOL
-            clear(handle, _POWER_REQUEST_SYSTEM_REQUIRED)
-            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-            kernel32.CloseHandle.restype = wintypes.BOOL
-            kernel32.CloseHandle(handle)
-            _power_debug(f"PowerSetRequest(DisplayRequired) FAILED winerr={error}")
-            return False
-        _POWER_REQUEST_HANDLE = handle
-        _POWER_REQUEST_ACTIVE = True
-        _power_debug("PowerSetRequest(SystemRequired + DisplayRequired) ACTIVE")
-        return True
-    except Exception as exc:
-        _power_debug(f"Power request EXCEPTION {exc!r}")
-        return False
-
-
-def _clear_power_request():
-    global _POWER_REQUEST_HANDLE, _POWER_REQUEST_ACTIVE
-    handle = _POWER_REQUEST_HANDLE
-    _POWER_REQUEST_HANDLE = None
-    was_active = _POWER_REQUEST_ACTIVE
-    _POWER_REQUEST_ACTIVE = False
-    if not IS_WIN or not handle:
-        return
-    try:
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        clear = kernel32.PowerClearRequest
-        clear.argtypes = [wintypes.HANDLE, ctypes.c_int]
-        clear.restype = wintypes.BOOL
-        close = kernel32.CloseHandle
-        close.argtypes = [wintypes.HANDLE]
-        close.restype = wintypes.BOOL
-        if was_active:
-            for request_type, label in (
-                (_POWER_REQUEST_SYSTEM_REQUIRED, "SystemRequired"),
-                (_POWER_REQUEST_DISPLAY_REQUIRED, "DisplayRequired"),
-            ):
-                if not clear(handle, request_type):
-                    _power_debug(f"PowerClearRequest({label}) FAILED winerr={ctypes.get_last_error()}")
-        if not close(handle):
-            _power_debug(f"CloseHandle(power request) FAILED winerr={ctypes.get_last_error()}")
-        else:
-            _power_debug("Power request cleared and handle closed")
-    except Exception as exc:
-        _power_debug(f"Power request cleanup EXCEPTION {exc!r}")
 
 
 def start_alarm_awake_request():
@@ -714,178 +602,65 @@ def _last_input_tick():
         return None
 
 
-def _ddc_set_power(value):
-    """Send a safe MCCS D6 power command; capability strings are treated as hints."""
-    global _SCREEN_LAST_DDC_MODE
+def _post_monitor_power(power_state):
+    """Queue the Windows display-power command without waiting for window procedures."""
     if not IS_WIN:
-        return 0, 0
-    dxva2 = None
+        return False
     try:
-        dxva2 = ctypes.WinDLL("Dxva2", use_last_error=True)
-        get_count = dxva2.GetNumberOfPhysicalMonitorsFromHMONITOR
-        get_count.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
-        get_count.restype = wintypes.BOOL
-        get_physical = dxva2.GetPhysicalMonitorsFromHMONITOR
-        get_physical.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(_PHYSICAL_MONITOR)]
-        get_physical.restype = wintypes.BOOL
-        set_vcp = dxva2.SetVCPFeature
-        set_vcp.argtypes = [wintypes.HANDLE, wintypes.BYTE, wintypes.DWORD]
-        set_vcp.restype = wintypes.BOOL
-        destroy = dxva2.DestroyPhysicalMonitors
-        destroy.argtypes = [wintypes.DWORD, ctypes.POINTER(_PHYSICAL_MONITOR)]
-        destroy.restype = wintypes.BOOL
-        get_caps_len = dxva2.GetCapabilitiesStringLength
-        get_caps_len.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
-        get_caps_len.restype = wintypes.BOOL
-        get_caps = dxva2.CapabilitiesRequestAndCapabilitiesReply
-        get_caps.argtypes = [wintypes.HANDLE, ctypes.c_char_p, wintypes.DWORD]
-        get_caps.restype = wintypes.BOOL
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        post = user32.PostMessageW
+        post.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        post.restype = wintypes.BOOL
+        ok = bool(post(
+            wintypes.HWND(0xFFFF),  # HWND_BROADCAST
+            wintypes.UINT(0x0112),  # WM_SYSCOMMAND
+            wintypes.WPARAM(0xF170),  # SC_MONITORPOWER
+            wintypes.LPARAM(power_state)
+        ))
+        _power_debug(
+            f"PostMessage WM_SYSCOMMAND/SC_MONITORPOWER state={power_state} "
+            f"queued={ok} winerr={0 if ok else ctypes.get_last_error()}"
+        )
+        return ok
     except Exception as exc:
-        _power_debug(f"DDC/CI DLL/API load failed: {exc!r}")
-        return 0, 0
-
-    handles = []
-    callback_type = ctypes.WINFUNCTYPE(
-        wintypes.BOOL, wintypes.HANDLE, wintypes.HDC,
-        ctypes.POINTER(wintypes.RECT), wintypes.LPARAM
-    )
-
-    @callback_type
-    def _collect(hmonitor, _hdc, _rect, _data):
-        handles.append(hmonitor)
-        return True
-
-    try:
-        enum = ctypes.windll.user32.EnumDisplayMonitors
-        enum.argtypes = [wintypes.HDC, ctypes.POINTER(wintypes.RECT), callback_type, wintypes.LPARAM]
-        enum.restype = wintypes.BOOL
-        if not enum(None, None, _collect, 0):
-            _power_debug(f"EnumDisplayMonitors failed winerr={ctypes.get_last_error()}")
-            return 0, 0
-    except Exception as exc:
-        _power_debug(f"EnumDisplayMonitors exception: {exc!r}")
-        return 0, 0
-
-    attempted = succeeded = 0
-    seen = set()
-    for hmonitor in handles:
-        key = int(hmonitor) if isinstance(hmonitor, int) else int(ctypes.cast(hmonitor, ctypes.c_void_p).value or 0)
-        if key in seen:
-            continue
-        seen.add(key)
-        count = wintypes.DWORD(0)
-        try:
-            if not get_count(hmonitor, ctypes.byref(count)) or not count.value:
-                continue
-            physical = (_PHYSICAL_MONITOR * count.value)()
-            if not get_physical(hmonitor, count.value, physical):
-                _power_debug(f"GetPhysicalMonitors failed winerr={ctypes.get_last_error()}")
-                continue
-            try:
-                for monitor in physical:
-                    description = str(monitor.szPhysicalMonitorDescription).strip()
-                    caps_len = wintypes.DWORD(0)
-                    advertised = None
-                    if get_caps_len(monitor.hPhysicalMonitor, ctypes.byref(caps_len)) and caps_len.value:
-                        caps_buffer = ctypes.create_string_buffer(caps_len.value + 1)
-                        if get_caps(monitor.hPhysicalMonitor, caps_buffer, len(caps_buffer)):
-                            caps_text = caps_buffer.value.decode("ascii", errors="ignore")
-                            match = re.search(r"\bD6(?:\(([^)]*)\))?", caps_text, re.IGNORECASE)
-                            if match and match.group(1) is not None:
-                                advertised = {
-                                    int(item, 16) for item in re.findall(r"[0-9A-Fa-f]{2}", match.group(1))
-                                }
-                    # MCCS capability strings are not always complete or reliable.
-                    # Prefer an advertised standard DPMS mode, but probe the safe
-                    # standards if none is listed. Never send 0x05: that is the
-                    # monitor's hard power-button equivalent and may not wake remotely.
-                    if value == _DDC_POWER_OFF:
-                        standard_modes = (0x04, 0x03, 0x02)
-                        advertised_modes = [
-                            mode for mode in standard_modes
-                            if advertised is not None and mode in advertised
-                        ]
-                        if advertised_modes:
-                            candidates = advertised_modes + [
-                                mode for mode in (0x02, 0x03, 0x04)
-                                if mode not in advertised_modes
-                            ]
-                        else:
-                            candidates = [0x02, 0x03, 0x04]
-                            _power_debug(
-                                f"DDC VCP D6 safe-mode fallback for {description!r}; "
-                                f"capabilities={sorted(advertised) if advertised is not None else 'unavailable'}; "
-                                f"probing 0x02/0x03/0x04 only"
-                            )
-                    else:
-                        candidates = [value]
-
-                    for candidate in candidates:
-                        if candidate == 0x05:
-                            continue
-                        attempted += 1
-                        ok = bool(set_vcp(monitor.hPhysicalMonitor, _DDC_POWER_FEATURE, candidate))
-                        if ok:
-                            succeeded += 1
-                            if value == _DDC_POWER_OFF:
-                                _SCREEN_LAST_DDC_MODE = candidate
-                        _power_debug(
-                            f"DDC VCP D6=0x{candidate:02X} monitor={description!r} "
-                            f"success={ok} requested={value == _DDC_POWER_OFF} "
-                            f"advertised={sorted(advertised) if advertised is not None else 'unspecified'} "
-                            f"winerr={0 if ok else ctypes.get_last_error()}"
-                        )
-                        if ok or value != _DDC_POWER_OFF:
-                            break
-            finally:
-                destroy(count.value, physical)
-        except Exception as exc:
-            _power_debug(f"DDC monitor enumeration exception: {exc!r}")
-    return attempted, succeeded
+        _power_debug(f"PostMessage monitor power exception: {exc!r}")
+        return False
 
 
 def release_system_awake_request():
-    global _SCREEN_OFF_HOLD_ACTIVE, _SCREEN_OFF_LAST_INPUT
-    _clear_power_request()
-    if IS_WIN:
-        _set_execution_state(ES_CONTINUOUS)
-    _SCREEN_OFF_HOLD_ACTIVE = False
+    """Clear local input tracking after the display-on transition."""
+    global _SCREEN_OFF_TRACK_INPUT, _SCREEN_OFF_LAST_INPUT
+    _SCREEN_OFF_TRACK_INPUT = False
     _SCREEN_OFF_LAST_INPUT = None
 
 
 def monitor_off():
-    """Put physical monitors into a wakeable DPMS state through DDC/CI."""
-    global _SCREEN_OFF_HOLD_ACTIVE, _SCREEN_OFF_LAST_INPUT, _SCREEN_LAST_DDC_MODE
+    """Queue the native Windows display-off request; never wait on DDC/CI hardware."""
+    global _SCREEN_OFF_TRACK_INPUT, _SCREEN_OFF_LAST_INPUT
     if not IS_WIN:
         return 0
-    _SCREEN_LAST_DDC_MODE = None
-    power_request_ok = _start_power_request()
-    # Keep Windows' logical display active while DDC/CI turns off the physical panel.
-    # This avoids using WM_MONITORPOWER, which can start Modern Standby on this laptop.
-    legacy_request_ok = _set_execution_state(
-        ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED
-    ) != 0
-    _SCREEN_OFF_LAST_INPUT = _last_input_tick()
-    _SCREEN_OFF_HOLD_ACTIVE = power_request_ok or legacy_request_ok
-    attempted, succeeded = _ddc_set_power(_DDC_POWER_OFF)
-    _power_debug(
-        f"ScreenOff DDC result: monitors={attempted}, success={succeeded}, "
-        f"mode={None if _SCREEN_LAST_DDC_MODE is None else hex(_SCREEN_LAST_DDC_MODE)}, "
-        f"PowerRequest={power_request_ok}, SetThreadExecutionState={legacy_request_ok}"
-    )
-    if succeeded <= 0:
+    ok = _post_monitor_power(2)
+    if ok:
+        _SCREEN_OFF_LAST_INPUT = _last_input_tick()
+        _SCREEN_OFF_TRACK_INPUT = True
+    else:
         release_system_awake_request()
-    return succeeded
+    return 1 if ok else 0
 
 
 def monitor_on():
-    """Restore physical monitors through DDC/CI and release the temporary sleep block."""
+    """Queue the native Windows display-on request and nudge the pointer as a wake signal."""
     if not IS_WIN:
         return 0
-    attempted, succeeded = _ddc_set_power(_DDC_POWER_ON)
-    _power_debug(f"WakeScreen DDC result: monitors={attempted}, success={succeeded}")
+    ok = _post_monitor_power(-1)
+    try:
+        user32 = ctypes.windll.user32
+        user32.mouse_event(0x0001, 1, 0, 0, 0)
+        user32.mouse_event(0x0001, -1, 0, 0, 0)
+    except Exception as exc:
+        _power_debug(f"Mouse wake nudge exception: {exc!r}")
     release_system_awake_request()
-    return succeeded
+    return 1 if ok else 0
 
 
 # ---------------------------------------------------------------- ses seviyesi (pycaw)
@@ -3786,7 +3561,7 @@ class Main(QWidget):
         self._last_wd = now
         # Physical or phone mouse/keyboard input should release Screen Off's
         # temporary keep-awake request and restore normal Windows power policy.
-        if _SCREEN_OFF_HOLD_ACTIVE and _SCREEN_OFF_LAST_INPUT is not None:
+        if _SCREEN_OFF_TRACK_INPUT and _SCREEN_OFF_LAST_INPUT is not None:
             current_input = _last_input_tick()
             if current_input is not None and current_input != _SCREEN_OFF_LAST_INPUT:
                 monitor_on()
