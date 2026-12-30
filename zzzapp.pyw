@@ -26,6 +26,7 @@ import subprocess
 import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
+from ctypes import wintypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from PySide6.QtCore import (Qt, QObject, QTimer, QRectF, QPointF, QUrl, QBuffer, QByteArray,
@@ -35,7 +36,7 @@ from PySide6.QtGui import (QDesktopServices, QPainter, QColor, QFont, QPen, QLin
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (QApplication, QWidget, QDialog, QHBoxLayout, QVBoxLayout,
                                QFormLayout, QLabel, QPushButton, QComboBox, QSpinBox, QCheckBox,
-                               QSystemTrayIcon, QMenu, QStackedWidget, QGridLayout)
+                               QSystemTrayIcon, QMenu, QStackedWidget, QGridLayout, QLineEdit)
 
 try:
     from PySide6.QtMultimedia import QSoundEffect
@@ -43,7 +44,7 @@ except Exception:
     QSoundEffect = None
 
 APP = "Zzzapp"
-VERSION = "1.3.2"
+VERSION = "1.4.0"
 # Güncelleme denetimi için latest.json adresi (https). Boşsa özellik kapalı kalır.
 # Örnek: "https://raw.githubusercontent.com/KULLANICI/zzzapp/main/latest.json"
 UPDATE_URL = "https://raw.githubusercontent.com/uneysasik/zzzapp/main/latest.json"
@@ -334,16 +335,19 @@ def fw_fix(port):
         return False
 
 
-# Windows power-state flags. Keep the system awake without requesting the display.
+# Windows power management + direct physical-monitor control (DDC/CI).
 ES_CONTINUOUS = 0x80000000
 ES_SYSTEM_REQUIRED = 0x00000001
 ES_DISPLAY_REQUIRED = 0x00000002
-_POWER_REQUEST_SYSTEM_REQUIRED = 1  # POWER_REQUEST_TYPE.PowerRequestSystemRequired
+_POWER_REQUEST_SYSTEM_REQUIRED = 1
 _POWER_REQUEST_CONTEXT_SIMPLE_STRING = 0x00000001
 _POWER_REQUEST_HANDLE = None
 _POWER_REQUEST_ACTIVE = False
 _SCREEN_OFF_HOLD_ACTIVE = False
 _SCREEN_OFF_LAST_INPUT = None
+_DDC_POWER_FEATURE = 0xD6
+_DDC_POWER_ON = 0x01
+_DDC_POWER_OFF = 0x04  # MCCS DPMS Off; avoid 0x05 (hard power-off).
 
 
 class _REASON_CONTEXT_UNION(ctypes.Union):
@@ -352,19 +356,20 @@ class _REASON_CONTEXT_UNION(ctypes.Union):
 
 class _REASON_CONTEXT(ctypes.Structure):
     _anonymous_ = ("Reason",)
-    _fields_ = [
-        ("Version", ctypes.c_uint),
-        ("Flags", ctypes.c_uint),
-        ("Reason", _REASON_CONTEXT_UNION),
-    ]
+    _fields_ = [("Version", ctypes.c_uint), ("Flags", ctypes.c_uint),
+                ("Reason", _REASON_CONTEXT_UNION)]
 
 
 class _LASTINPUTINFO(ctypes.Structure):
-    _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
+    _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+
+
+class _PHYSICAL_MONITOR(ctypes.Structure):
+    _fields_ = [("hPhysicalMonitor", wintypes.HANDLE),
+                ("szPhysicalMonitorDescription", wintypes.WCHAR * 128)]
 
 
 def _power_debug(message):
-    """Append power-management diagnostics to the current user's local app data."""
     try:
         root = Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / APP
         root.mkdir(parents=True, exist_ok=True)
@@ -375,15 +380,14 @@ def _power_debug(message):
 
 
 def _set_execution_state(flags):
-    """Legacy execution-state fallback; returns the previous state or zero on failure."""
     if not IS_WIN:
         return 0
     try:
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
         fn = kernel32.SetThreadExecutionState
-        fn.argtypes = [ctypes.c_uint]
-        fn.restype = ctypes.c_uint
-        result = int(fn(ctypes.c_uint(flags)))
+        fn.argtypes = [wintypes.DWORD]
+        fn.restype = wintypes.DWORD
+        result = int(fn(wintypes.DWORD(flags)))
         if not result:
             _power_debug(f"SetThreadExecutionState FAILED flags=0x{flags:08X} winerr={ctypes.get_last_error()}")
         return result
@@ -393,7 +397,6 @@ def _set_execution_state(flags):
 
 
 def _start_power_request():
-    """Create a named Windows PowerRequestSystemRequired request."""
     global _POWER_REQUEST_HANDLE, _POWER_REQUEST_ACTIVE
     if not IS_WIN:
         return False
@@ -403,23 +406,22 @@ def _start_power_request():
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
         create = kernel32.PowerCreateRequest
         create.argtypes = [ctypes.POINTER(_REASON_CONTEXT)]
-        create.restype = ctypes.c_void_p
+        create.restype = wintypes.HANDLE
         set_request = kernel32.PowerSetRequest
-        set_request.argtypes = [ctypes.c_void_p, ctypes.c_int]
-        set_request.restype = ctypes.c_bool
+        set_request.argtypes = [wintypes.HANDLE, ctypes.c_int]
+        set_request.restype = wintypes.BOOL
         context = _REASON_CONTEXT()
         context.Version = 0
         context.Flags = _POWER_REQUEST_CONTEXT_SIMPLE_STRING
-        context.SimpleReasonString = "Zzzapp: keep Windows awake while the display is off"
+        context.SimpleReasonString = "Zzzapp: keep Windows awake while an external display is off"
         handle = create(ctypes.byref(context))
-        invalid_handle = ctypes.c_void_p(-1).value
-        if handle is None or handle == invalid_handle:
+        if not handle or handle == wintypes.HANDLE(-1).value:
             _power_debug(f"PowerCreateRequest FAILED winerr={ctypes.get_last_error()}")
             return False
         if not set_request(handle, _POWER_REQUEST_SYSTEM_REQUIRED):
             error = ctypes.get_last_error()
-            kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
-            kernel32.CloseHandle.restype = ctypes.c_bool
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel32.CloseHandle.restype = wintypes.BOOL
             kernel32.CloseHandle(handle)
             _power_debug(f"PowerSetRequest(SystemRequired) FAILED winerr={error}")
             return False
@@ -433,22 +435,21 @@ def _start_power_request():
 
 
 def _clear_power_request():
-    """Clear the system-required request and close its handle."""
     global _POWER_REQUEST_HANDLE, _POWER_REQUEST_ACTIVE
     handle = _POWER_REQUEST_HANDLE
     _POWER_REQUEST_HANDLE = None
     was_active = _POWER_REQUEST_ACTIVE
     _POWER_REQUEST_ACTIVE = False
-    if not IS_WIN or handle is None:
+    if not IS_WIN or not handle:
         return
     try:
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
         clear = kernel32.PowerClearRequest
-        clear.argtypes = [ctypes.c_void_p, ctypes.c_int]
-        clear.restype = ctypes.c_bool
+        clear.argtypes = [wintypes.HANDLE, ctypes.c_int]
+        clear.restype = wintypes.BOOL
         close = kernel32.CloseHandle
-        close.argtypes = [ctypes.c_void_p]
-        close.restype = ctypes.c_bool
+        close.argtypes = [wintypes.HANDLE]
+        close.restype = wintypes.BOOL
         if was_active and not clear(handle, _POWER_REQUEST_SYSTEM_REQUIRED):
             _power_debug(f"PowerClearRequest FAILED winerr={ctypes.get_last_error()}")
         if not close(handle):
@@ -460,7 +461,6 @@ def _clear_power_request():
 
 
 def _last_input_tick():
-    """Return the last session input tick, or None if unavailable."""
     if not IS_WIN:
         return None
     try:
@@ -468,15 +468,92 @@ def _last_input_tick():
         info.cbSize = ctypes.sizeof(_LASTINPUTINFO)
         fn = ctypes.windll.user32.GetLastInputInfo
         fn.argtypes = [ctypes.POINTER(_LASTINPUTINFO)]
-        fn.restype = ctypes.c_bool
+        fn.restype = wintypes.BOOL
         return int(info.dwTime) if fn(ctypes.byref(info)) else None
     except Exception as exc:
         _power_debug(f"GetLastInputInfo EXCEPTION {exc!r}")
         return None
 
 
+def _ddc_set_power(value):
+    """Send an MCCS VCP D6 power-mode command to each active physical monitor."""
+    if not IS_WIN:
+        return 0, 0
+    dxva2 = None
+    try:
+        dxva2 = ctypes.WinDLL("Dxva2", use_last_error=True)
+        get_count = dxva2.GetNumberOfPhysicalMonitorsFromHMONITOR
+        get_count.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        get_count.restype = wintypes.BOOL
+        get_physical = dxva2.GetPhysicalMonitorsFromHMONITOR
+        get_physical.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(_PHYSICAL_MONITOR)]
+        get_physical.restype = wintypes.BOOL
+        set_vcp = dxva2.SetVCPFeature
+        set_vcp.argtypes = [wintypes.HANDLE, wintypes.BYTE, wintypes.DWORD]
+        set_vcp.restype = wintypes.BOOL
+        destroy = dxva2.DestroyPhysicalMonitors
+        destroy.argtypes = [wintypes.DWORD, ctypes.POINTER(_PHYSICAL_MONITOR)]
+        destroy.restype = wintypes.BOOL
+    except Exception as exc:
+        _power_debug(f"DDC/CI DLL/API load failed: {exc!r}")
+        return 0, 0
+
+    handles = []
+    callback_type = ctypes.WINFUNCTYPE(
+        wintypes.BOOL, wintypes.HANDLE, wintypes.HDC,
+        ctypes.POINTER(wintypes.RECT), wintypes.LPARAM
+    )
+
+    @callback_type
+    def _collect(hmonitor, _hdc, _rect, _data):
+        handles.append(hmonitor)
+        return True
+
+    try:
+        enum = ctypes.windll.user32.EnumDisplayMonitors
+        enum.argtypes = [wintypes.HDC, ctypes.POINTER(wintypes.RECT), callback_type, wintypes.LPARAM]
+        enum.restype = wintypes.BOOL
+        if not enum(None, None, _collect, 0):
+            _power_debug(f"EnumDisplayMonitors failed winerr={ctypes.get_last_error()}")
+            return 0, 0
+    except Exception as exc:
+        _power_debug(f"EnumDisplayMonitors exception: {exc!r}")
+        return 0, 0
+
+    attempted = succeeded = 0
+    seen = set()
+    for hmonitor in handles:
+        key = int(hmonitor) if isinstance(hmonitor, int) else int(ctypes.cast(hmonitor, ctypes.c_void_p).value or 0)
+        if key in seen:
+            continue
+        seen.add(key)
+        count = wintypes.DWORD(0)
+        try:
+            if not get_count(hmonitor, ctypes.byref(count)) or not count.value:
+                continue
+            physical = (_PHYSICAL_MONITOR * count.value)()
+            if not get_physical(hmonitor, count.value, physical):
+                _power_debug(f"GetPhysicalMonitors failed winerr={ctypes.get_last_error()}")
+                continue
+            try:
+                for monitor in physical:
+                    description = str(monitor.szPhysicalMonitorDescription).strip()
+                    attempted += 1
+                    ok = bool(set_vcp(monitor.hPhysicalMonitor, _DDC_POWER_FEATURE, value))
+                    if ok:
+                        succeeded += 1
+                    _power_debug(
+                        f"DDC VCP D6=0x{value:02X} monitor={description!r} "
+                        f"success={ok} winerr={0 if ok else ctypes.get_last_error()}"
+                    )
+            finally:
+                destroy(count.value, physical)
+        except Exception as exc:
+            _power_debug(f"DDC monitor enumeration exception: {exc!r}")
+    return attempted, succeeded
+
+
 def release_system_awake_request():
-    """Release both explicit and legacy sleep-prevention requests."""
     global _SCREEN_OFF_HOLD_ACTIVE, _SCREEN_OFF_LAST_INPUT
     _clear_power_request()
     if IS_WIN:
@@ -486,46 +563,30 @@ def release_system_awake_request():
 
 
 def monitor_off():
-    """Turn off display(s), while explicitly preventing automatic system sleep."""
+    """Power down physical monitors through DDC/CI, without broadcasting Windows screen-off."""
     global _SCREEN_OFF_HOLD_ACTIVE, _SCREEN_OFF_LAST_INPUT
     if not IS_WIN:
-        return False
-
-    # PowerSetRequest is the primary, named power request. SetThreadExecutionState
-    # is retained as a second independent, documented compatibility path.
+        return 0
     power_request_ok = _start_power_request()
-    previous_state = _set_execution_state(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
-    legacy_request_ok = previous_state != 0
+    legacy_request_ok = _set_execution_state(ES_CONTINUOUS | ES_SYSTEM_REQUIRED) != 0
     _SCREEN_OFF_LAST_INPUT = _last_input_tick()
     _SCREEN_OFF_HOLD_ACTIVE = power_request_ok or legacy_request_ok
+    attempted, succeeded = _ddc_set_power(_DDC_POWER_OFF)
     _power_debug(
-        f"ScreenOff hold: PowerSetRequest={power_request_ok}, "
-        f"SetThreadExecutionState={legacy_request_ok}, "
-        f"last_input={_SCREEN_OFF_LAST_INPUT}"
+        f"ScreenOff DDC result: monitors={attempted}, success={succeeded}, "
+        f"PowerRequest={power_request_ok}, SetThreadExecutionState={legacy_request_ok}"
     )
-    try:
-        ctypes.windll.user32.SendMessageW(0xFFFF, 0x0112, 0xF170, 2)
-        _power_debug("SC_MONITORPOWER(OFF) broadcast sent")
-    except Exception as exc:
-        _power_debug(f"SC_MONITORPOWER(OFF) EXCEPTION {exc!r}")
-    return _SCREEN_OFF_HOLD_ACTIVE
+    return succeeded
 
 
 def monitor_on():
-    """Wake all displays, then restore normal Windows power policy."""
+    """Restore physical monitors through DDC/CI and release the temporary sleep block."""
     if not IS_WIN:
-        return
-    try:
-        _set_execution_state(ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED)
-        u32 = ctypes.windll.user32
-        u32.SendMessageW(0xFFFF, 0x0112, 0xF170, -1)
-        u32.mouse_event(0x0001, 1, 0, 0, 0)
-        u32.mouse_event(0x0001, -1, 0, 0, 0)
-        _power_debug("WakeScreen broadcast and pointer nudge sent")
-    except Exception as exc:
-        _power_debug(f"WakeScreen EXCEPTION {exc!r}")
-    finally:
-        release_system_awake_request()
+        return 0
+    attempted, succeeded = _ddc_set_power(_DDC_POWER_ON)
+    _power_debug(f"WakeScreen DDC result: monitors={attempted}, success={succeeded}")
+    release_system_awake_request()
+    return succeeded
 
 
 # ---------------------------------------------------------------- ses seviyesi (pycaw)
