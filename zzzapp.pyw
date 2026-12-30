@@ -777,6 +777,10 @@ class Bridge(QObject):
     extend_req = Signal(int)
     wake_req = Signal()
     screenoff_req = Signal()
+    alarm_start_req = Signal(int, str)
+    alarm_toggle_req = Signal()
+    alarm_stop_req = Signal()
+    alarm_snooze_req = Signal()
     update_found = Signal(str, str)
     mouse_move = Signal(int, int)
     mouse_click = Signal(str)
@@ -792,15 +796,39 @@ class Shared:
         self.running = False
         self.end_epoch = 0.0
         self.action = "shutdown"
+        self.alarm_active = False
+        self.alarm_paused = False
+        self.alarm_ringing = False
+        self.alarm_end_epoch = 0.0
+        self.alarm_remaining = 0
+        self.alarm_title = ""
 
     def set(self, running, end_epoch=0.0, action="shutdown"):
         with self.lock:
             self.running, self.end_epoch, self.action = running, end_epoch, action
 
+    def set_alarm(self, active, paused, ringing, end_epoch, remaining, title):
+        with self.lock:
+            self.alarm_active = bool(active)
+            self.alarm_paused = bool(paused)
+            self.alarm_ringing = bool(ringing)
+            self.alarm_end_epoch = float(end_epoch or 0)
+            self.alarm_remaining = max(0, int(remaining or 0))
+            self.alarm_title = str(title or "")[:80]
+
     def snapshot(self):
         with self.lock:
             rem = max(0, math.ceil(self.end_epoch - time.time())) if self.running else 0
-            return {"running": self.running, "remaining": rem, "action": self.action}
+            alarm_rem = (max(0, math.ceil(self.alarm_end_epoch - time.time()))
+                         if self.alarm_active else self.alarm_remaining)
+            return {
+                "running": self.running, "remaining": rem, "action": self.action,
+                "alarm": {
+                    "active": self.alarm_active, "paused": self.alarm_paused,
+                    "ringing": self.alarm_ringing, "remaining": alarm_rem,
+                    "title": self.alarm_title
+                }
+            }
 
 
 SHARED = Shared()
@@ -1294,6 +1322,18 @@ def make_handler(token, bridge, page):
                 bridge.extend_req.emit(sec)
             elif rest == "cancel":
                 bridge.cancel_req.emit()
+            elif rest == "alarm/start":
+                title = str(data.get("title", ""))[:80]
+                if not 1 <= sec <= 99 * 3600 + 59 * 60 + 59:
+                    self._send(400, '{"ok":false,"error":"seconds_out_of_range"}')
+                    return
+                bridge.alarm_start_req.emit(sec, title)
+            elif rest == "alarm/toggle":
+                bridge.alarm_toggle_req.emit()
+            elif rest == "alarm/stop":
+                bridge.alarm_stop_req.emit()
+            elif rest == "alarm/snooze":
+                bridge.alarm_snooze_req.emit()
             elif rest == "wake":
                 bridge.wake_req.emit()
             elif rest == "screenoff":
