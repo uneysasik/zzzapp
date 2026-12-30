@@ -4,6 +4,7 @@
 - Multiple independent desktop Alarm / Reminder countdowns with optional titles. Each reminder has its own running, paused, ready, or ringing state; several can run simultaneously.
 - The HH / MM / SS rotary drums act as the live countdown for the selected reminder, alongside a selectable reminder list. Use the “New reminder” row to add another timer while existing reminders continue running; pause/resume, snooze for 5 minutes, reset, and delete.
 - Phone Alarm tab can select an existing reminder or choose “New reminder” to create another timer from the phone.
+- Mobile Alarm setup now uses the same rotary HH / MM / SS drums as the main timer; both timer and alarm drums provide a short audible tick on each user-driven value step after the first touch unlocks audio.
 - Alarm state persistence so a running countdown or ringing alarm can be restored when Zzzapp starts again.
 - Phone alarm controls for starting, pausing, resuming, snoozing, and stopping the desktop alarm.
 - Compact 15 / 30 / 45 / 60 minute quick presets on the main desktop timer page; while running, presets become +5 / +15 / +30 minute extensions.
