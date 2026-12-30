@@ -1390,8 +1390,9 @@ function render(){
   let msg='';
   const alarmRemaining=phoneAlarm.active?Math.max(0,Math.ceil((alarmEndLocal-Date.now())/1000)):(phoneAlarm.remaining||0);
   $('#phoneAlarmClock').textContent=fmt(alarmRemaining);
-  $('#phoneAlarmStatus').textContent=phoneAlarm.ringing?'{{alarm_ringing}}':
+  const alarmLabel=phoneAlarm.ringing?'{{alarm_ringing}}':
     phoneAlarm.active?'{{alarm_run_phone}}':phoneAlarm.paused?'{{alarm_paused_phone}}':'{{alarm_idle_phone}}';
+  $('#phoneAlarmStatus').textContent=(phoneAlarm.title?phoneAlarm.title+' · ':'')+alarmLabel;
   $('#phoneAlarmToggle').textContent=phoneAlarm.ringing?'{{alarm_dismiss_phone}}':
     phoneAlarm.active?'{{alarm_pause_phone}}':phoneAlarm.paused?'{{alarm_resume_phone}}':'{{alarm_start_phone}}';
   $('#phoneAlarmSnooze').classList.toggle('hidden',!phoneAlarm.ringing);
