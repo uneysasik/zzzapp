@@ -668,12 +668,12 @@ def _ddc_set_power(value):
                         caps_buffer = ctypes.create_string_buffer(caps_len.value + 1)
                         if get_caps(monitor.hPhysicalMonitor, caps_buffer, len(caps_buffer)):
                             caps_text = caps_buffer.value.decode("ascii", errors="ignore")
-                            match = re.search(r"\\bD6(?:\\(([^)]*)\\))?", caps_text, re.IGNORECASE)
+                            match = re.search(r"\bD6(?:\(([^)]*)\))?", caps_text, re.IGNORECASE)
                             if match and match.group(1) is not None:
                                 advertised = {
                                     int(item, 16) for item in re.findall(r"[0-9A-Fa-f]{2}", match.group(1))
                                 }
-                    if advertised is not None and value not in advertised:
+                    if advertised is not None and value not in advertised and value != _DDC_POWER_ON:
                         _power_debug(
                             f"DDC VCP D6=0x{value:02X} skipped for {description!r}; "
                             f"monitor advertises {sorted(advertised)} only"
