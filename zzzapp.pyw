@@ -26,6 +26,7 @@ import subprocess
 import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
+from ctypes import wintypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from PySide6.QtCore import (Qt, QObject, QTimer, QRectF, QPointF, QUrl, QBuffer, QByteArray,
@@ -35,7 +36,8 @@ from PySide6.QtGui import (QDesktopServices, QPainter, QColor, QFont, QPen, QLin
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (QApplication, QWidget, QDialog, QHBoxLayout, QVBoxLayout,
                                QFormLayout, QLabel, QPushButton, QComboBox, QSpinBox, QCheckBox,
-                               QSystemTrayIcon, QMenu, QStackedWidget, QGridLayout)
+                               QSystemTrayIcon, QMenu, QStackedWidget, QGridLayout, QLineEdit,
+                               QListWidget, QListWidgetItem)
 
 try:
     from PySide6.QtMultimedia import QSoundEffect
@@ -43,7 +45,7 @@ except Exception:
     QSoundEffect = None
 
 APP = "Zzzapp"
-VERSION = "1.3"
+VERSION = "1.4.0"
 # Güncelleme denetimi için latest.json adresi (https). Boşsa özellik kapalı kalır.
 # Örnek: "https://raw.githubusercontent.com/KULLANICI/zzzapp/main/latest.json"
 UPDATE_URL = "https://raw.githubusercontent.com/uneysasik/zzzapp/main/latest.json"
@@ -205,6 +207,124 @@ STR["fr"].update({
     "keyboard_mod_hint": "Les touches de modification restent actives jusqu’à un nouveau toucher.",
 })
 
+# Alarm / reminder copy.
+STR["en"].update({
+    "page_alarm": "ALARM / REMINDER", "alarm_title_label": "Reminder",
+    "alarm_placeholder": "What should you remember? (optional)",
+    "alarm_idle": "Set a countdown", "alarm_running": "Alarm in {time}",
+    "alarm_paused": "Paused · {time}", "alarm_ringing": "TIME'S UP",
+    "alarm_start": "Start", "alarm_pause": "Pause", "alarm_resume": "Resume",
+    "alarm_stop": "Stop", "alarm_snooze": "Snooze 5m", "alarm_dismiss": "Dismiss",
+    "alarm_seconds": "Choose at least one second."
+})
+STR["tr"].update({
+    "page_alarm": "ALARM / HATIRLATICI", "alarm_title_label": "Hatırlatıcı",
+    "alarm_placeholder": "Ne hatırlatılacak? (isteğe bağlı)",
+    "alarm_idle": "Geri sayım ayarla", "alarm_running": "{time} sonra alarm",
+    "alarm_paused": "Duraklatıldı · {time}", "alarm_ringing": "SÜRE DOLDU",
+    "alarm_start": "Başlat", "alarm_pause": "Duraklat", "alarm_resume": "Devam et",
+    "alarm_stop": "Durdur", "alarm_snooze": "5 dk ertele", "alarm_dismiss": "Kapat",
+    "alarm_seconds": "En az 1 saniye seçmelisin."
+})
+STR["nl"].update({
+    "page_alarm": "ALARM / HERINNERING", "alarm_title_label": "Herinnering",
+    "alarm_placeholder": "Wat moet je onthouden? (optioneel)",
+    "alarm_idle": "Stel een aftelling in", "alarm_running": "Alarm over {time}",
+    "alarm_paused": "Gepauzeerd · {time}", "alarm_ringing": "TIJD IS OM",
+    "alarm_start": "Start", "alarm_pause": "Pauze", "alarm_resume": "Hervatten",
+    "alarm_stop": "Stop", "alarm_snooze": "5 min uitstellen", "alarm_dismiss": "Sluiten",
+    "alarm_seconds": "Kies minimaal één seconde."
+})
+STR["fr"].update({
+    "page_alarm": "ALARME / RAPPEL", "alarm_title_label": "Rappel",
+    "alarm_placeholder": "Que faut-il rappeler ? (facultatif)",
+    "alarm_idle": "Définir un compte à rebours", "alarm_running": "Alarme dans {time}",
+    "alarm_paused": "En pause · {time}", "alarm_ringing": "LE TEMPS EST ÉCOULÉ",
+    "alarm_start": "Démarrer", "alarm_pause": "Pause", "alarm_resume": "Reprendre",
+    "alarm_stop": "Arrêter", "alarm_snooze": "Reporter de 5 min", "alarm_dismiss": "Fermer",
+    "alarm_seconds": "Choisissez au moins une seconde."
+})
+
+STR["en"].update({
+    "tab_alarm": "Alarm", "alarm_page_title": "Alarm / reminder",
+    "alarm_start_phone": "Start alarm", "alarm_pause_phone": "Pause",
+    "alarm_resume_phone": "Resume", "alarm_dismiss_phone": "Dismiss",
+    "alarm_stop_phone": "Stop alarm", "alarm_snooze_phone": "Snooze 5m",
+    "alarm_idle_phone": "Choose a countdown", "alarm_run_phone": "Alarm countdown",
+    "install_available": "Install Zzzapp from your browser menu.",
+    "install_done": "Zzzapp was added to your home screen."
+})
+STR["tr"].update({
+    "tab_alarm": "Alarm", "alarm_page_title": "Alarm / hatırlatıcı",
+    "alarm_start_phone": "Alarmı başlat", "alarm_pause_phone": "Duraklat",
+    "alarm_resume_phone": "Devam et", "alarm_dismiss_phone": "Kapat",
+    "alarm_stop_phone": "Alarmı durdur", "alarm_snooze_phone": "5 dk ertele",
+    "alarm_idle_phone": "Geri sayım seç", "alarm_run_phone": "Alarm geri sayımı",
+    "install_available": "Zzzapp'i tarayıcı menüsünden yükleyebilirsin.",
+    "install_done": "Zzzapp ana ekrana eklendi."
+})
+STR["nl"].update({
+    "tab_alarm": "Alarm", "alarm_page_title": "Alarm / herinnering",
+    "alarm_start_phone": "Alarm starten", "alarm_pause_phone": "Pauze",
+    "alarm_resume_phone": "Hervatten", "alarm_dismiss_phone": "Sluiten",
+    "alarm_stop_phone": "Alarm stoppen", "alarm_snooze_phone": "5 min uitstellen",
+    "alarm_idle_phone": "Kies een aftelling", "alarm_run_phone": "Alarm aftelling",
+    "install_available": "Installeer Zzzapp via het browsermenu.",
+    "install_done": "Zzzapp is toegevoegd aan je startscherm."
+})
+STR["fr"].update({
+    "tab_alarm": "Alarme", "alarm_page_title": "Alarme / rappel",
+    "alarm_start_phone": "Démarrer l’alarme", "alarm_pause_phone": "Pause",
+    "alarm_resume_phone": "Reprendre", "alarm_dismiss_phone": "Fermer",
+    "alarm_stop_phone": "Arrêter l’alarme", "alarm_snooze_phone": "Reporter de 5 min",
+    "alarm_idle_phone": "Choisir un compte à rebours", "alarm_run_phone": "Compte à rebours",
+    "install_available": "Installez Zzzapp depuis le menu du navigateur.",
+    "install_done": "Zzzapp a été ajouté à votre écran d’accueil."
+})
+
+STR["en"].update({"alarm_paused_phone": "Paused"})
+STR["tr"].update({"alarm_paused_phone": "Duraklatıldı"})
+STR["nl"].update({"alarm_paused_phone": "Gepauzeerd"})
+STR["fr"].update({"alarm_paused_phone": "En pause"})
+
+STR["en"].update({
+    "install_ios": "Safari: Share → Add to Home Screen.",
+    "pwa_https_note": "Android PWA installation and offline cache require HTTPS. iPhone: use Safari Share → Add to Home Screen. Local controls still work in the browser."
+})
+STR["tr"].update({
+    "install_ios": "Safari: Paylaş → Ana Ekrana Ekle.",
+    "pwa_https_note": "Android PWA kurulumu ve çevrimdışı önbellek için HTTPS gerekir. iPhone: Safari'de Paylaş → Ana Ekrana Ekle. Yerel kontrol tarayıcıda çalışmaya devam eder."
+})
+STR["nl"].update({
+    "install_ios": "Safari: Deel → Zet op beginscherm.",
+    "pwa_https_note": "Android PWA-installatie en offline cache vereisen HTTPS. iPhone: Safari → Deel → Zet op beginscherm. Lokale bediening blijft in de browser werken."
+})
+STR["fr"].update({
+    "install_ios": "Safari : Partager → Sur l’écran d’accueil.",
+    "pwa_https_note": "L’installation PWA Android et le cache hors ligne nécessitent HTTPS. iPhone : Safari → Partager → Sur l’écran d’accueil. Le contrôle local reste disponible dans le navigateur."
+})
+
+STR["en"].update({
+    "screen_off_failed": "No DDC/CI monitor accepted the power-off command.",
+    "screen_wake_failed": "No DDC/CI monitor accepted the wake command.",
+    "screen_off_sent": "Screen-off command sent to {count} monitor(s)."
+})
+STR["tr"].update({
+    "screen_off_failed": "DDC/CI üzerinden ekran kapatma komutunu kabul eden monitör bulunamadı.",
+    "screen_wake_failed": "DDC/CI üzerinden uyandırma komutunu kabul eden monitör bulunamadı.",
+    "screen_off_sent": "{count} monitöre ekran kapatma komutu gönderildi."
+})
+STR["nl"].update({
+    "screen_off_failed": "Geen DDC/CI-monitor heeft het uitschakelcommando geaccepteerd.",
+    "screen_wake_failed": "Geen DDC/CI-monitor heeft het wekcommando geaccepteerd.",
+    "screen_off_sent": "Uitschakelcommando verzonden naar {count} monitor(en)."
+})
+STR["fr"].update({
+    "screen_off_failed": "Aucun écran DDC/CI n’a accepté la commande d’arrêt.",
+    "screen_wake_failed": "Aucun écran DDC/CI n’a accepté la commande de réveil.",
+    "screen_off_sent": "Commande d’arrêt envoyée à {count} écran(s)."
+})
+
 # QR ile açılan sayfa artık fare kontrolü de sunar; bağlantının güvenlik uyarısını açıkça göster.
 STR["en"].update({
     "qr_note": "Phone and PC must share a network. A hotspot works too. Add the page to your home screen.\nThe QR code grants mouse and keyboard control. Use trusted private Wi-Fi only; the local connection is not encrypted.",
@@ -227,6 +347,36 @@ STR["en"]["coffee_tip"] = "Buy me a coffee"
 STR["tr"]["coffee_tip"] = "Bana bir kahve ısmarla"
 STR["nl"]["coffee_tip"] = "Trakteer me op een koffie"
 STR["fr"]["coffee_tip"] = "Offrez-moi un café"
+# Multiple alarm / reminder list.
+STR["en"].update({
+    "alarm_add": "Add & start", "alarm_delete": "Delete", "alarm_ready": "Ready",
+    "alarm_list_empty": "No reminders yet", "alarm_no_selection": "Choose a reminder",
+    "alarm_name_default": "Reminder {number}", "alarm_status_running": "Running",
+    "alarm_status_paused": "Paused", "alarm_status_ringing": "Ringing",
+    "alarm_status_ready": "Ready", "alarm_new": "+ New reminder"
+})
+STR["tr"].update({
+    "alarm_add": "Ekle ve başlat", "alarm_delete": "Sil", "alarm_ready": "Hazır",
+    "alarm_list_empty": "Henüz hatırlatıcı yok", "alarm_no_selection": "Bir hatırlatıcı seç",
+    "alarm_name_default": "Hatırlatıcı {number}", "alarm_status_running": "Çalışıyor",
+    "alarm_status_paused": "Duraklatıldı", "alarm_status_ringing": "Çalıyor",
+    "alarm_status_ready": "Hazır", "alarm_new": "+ Yeni hatırlatıcı"
+})
+STR["nl"].update({
+    "alarm_add": "Toevoegen en starten", "alarm_delete": "Verwijderen", "alarm_ready": "Gereed",
+    "alarm_list_empty": "Nog geen herinneringen", "alarm_no_selection": "Kies een herinnering",
+    "alarm_name_default": "Herinnering {number}", "alarm_status_running": "Actief",
+    "alarm_status_paused": "Gepauzeerd", "alarm_status_ringing": "Gaat af",
+    "alarm_status_ready": "Gereed", "alarm_new": "+ Nieuwe herinnering"
+})
+STR["fr"].update({
+    "alarm_add": "Ajouter et démarrer", "alarm_delete": "Supprimer", "alarm_ready": "Prête",
+    "alarm_list_empty": "Aucun rappel pour le moment", "alarm_no_selection": "Choisir un rappel",
+    "alarm_name_default": "Rappel {number}", "alarm_status_running": "En cours",
+    "alarm_status_paused": "En pause", "alarm_status_ringing": "Sonne",
+    "alarm_status_ready": "Prête", "alarm_new": "+ Nouveau rappel"
+})
+
 LANG = "en"
 
 
@@ -334,25 +484,379 @@ def fw_fix(port):
         return False
 
 
-def monitor_off():
+# Windows power management + direct physical-monitor control (DDC/CI).
+ES_CONTINUOUS = 0x80000000
+ES_SYSTEM_REQUIRED = 0x00000001
+ES_DISPLAY_REQUIRED = 0x00000002
+_POWER_REQUEST_DISPLAY_REQUIRED = 0
+_POWER_REQUEST_SYSTEM_REQUIRED = 1
+_POWER_REQUEST_CONTEXT_SIMPLE_STRING = 0x00000001
+_POWER_REQUEST_HANDLE = None
+_POWER_REQUEST_ACTIVE = False
+_ALARM_POWER_REQUEST_HANDLE = None
+_ALARM_POWER_REQUEST_ACTIVE = False
+_SCREEN_OFF_HOLD_ACTIVE = False
+_SCREEN_OFF_LAST_INPUT = None
+_DDC_POWER_FEATURE = 0xD6
+_DDC_POWER_ON = 0x01
+_DDC_POWER_OFF = 0x04  # MCCS DPMS Off; avoid 0x05 (hard power-off).
+
+
+class _REASON_CONTEXT_UNION(ctypes.Union):
+    _fields_ = [("SimpleReasonString", ctypes.c_wchar_p)]
+
+
+class _REASON_CONTEXT(ctypes.Structure):
+    _anonymous_ = ("Reason",)
+    _fields_ = [("Version", ctypes.c_uint), ("Flags", ctypes.c_uint),
+                ("Reason", _REASON_CONTEXT_UNION)]
+
+
+class _LASTINPUTINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+
+
+class _PHYSICAL_MONITOR(ctypes.Structure):
+    _fields_ = [("hPhysicalMonitor", wintypes.HANDLE),
+                ("szPhysicalMonitorDescription", wintypes.WCHAR * 128)]
+
+
+def _power_debug(message):
     try:
-        ctypes.windll.user32.SendMessageW(0xFFFF, 0x0112, 0xF170, 2)
+        root = Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / APP
+        root.mkdir(parents=True, exist_ok=True)
+        with (root / "power-debug.log").open("a", encoding="utf-8") as log:
+            log.write(f"{datetime.now().isoformat(timespec='seconds')} {message}\n")
     except Exception:
         pass
+
+
+def _set_execution_state(flags):
+    if not IS_WIN:
+        return 0
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        fn = kernel32.SetThreadExecutionState
+        fn.argtypes = [wintypes.DWORD]
+        fn.restype = wintypes.DWORD
+        result = int(fn(wintypes.DWORD(flags)))
+        if not result:
+            _power_debug(f"SetThreadExecutionState FAILED flags=0x{flags:08X} winerr={ctypes.get_last_error()}")
+        return result
+    except Exception as exc:
+        _power_debug(f"SetThreadExecutionState EXCEPTION {exc!r}")
+        return 0
+
+
+def _start_power_request():
+    global _POWER_REQUEST_HANDLE, _POWER_REQUEST_ACTIVE
+    if not IS_WIN:
+        return False
+    if _POWER_REQUEST_HANDLE is not None and _POWER_REQUEST_ACTIVE:
+        return True
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        create = kernel32.PowerCreateRequest
+        create.argtypes = [ctypes.POINTER(_REASON_CONTEXT)]
+        create.restype = wintypes.HANDLE
+        set_request = kernel32.PowerSetRequest
+        set_request.argtypes = [wintypes.HANDLE, ctypes.c_int]
+        set_request.restype = wintypes.BOOL
+        context = _REASON_CONTEXT()
+        context.Version = 0
+        context.Flags = _POWER_REQUEST_CONTEXT_SIMPLE_STRING
+        context.SimpleReasonString = "Zzzapp: keep Windows awake while an external display is off"
+        handle = create(ctypes.byref(context))
+        if not handle or handle == wintypes.HANDLE(-1).value:
+            _power_debug(f"PowerCreateRequest FAILED winerr={ctypes.get_last_error()}")
+            return False
+        if not set_request(handle, _POWER_REQUEST_SYSTEM_REQUIRED):
+            error = ctypes.get_last_error()
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel32.CloseHandle.restype = wintypes.BOOL
+            kernel32.CloseHandle(handle)
+            _power_debug(f"PowerSetRequest(SystemRequired) FAILED winerr={error}")
+            return False
+        if not set_request(handle, _POWER_REQUEST_DISPLAY_REQUIRED):
+            error = ctypes.get_last_error()
+            clear = kernel32.PowerClearRequest
+            clear.argtypes = [wintypes.HANDLE, ctypes.c_int]
+            clear.restype = wintypes.BOOL
+            clear(handle, _POWER_REQUEST_SYSTEM_REQUIRED)
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel32.CloseHandle.restype = wintypes.BOOL
+            kernel32.CloseHandle(handle)
+            _power_debug(f"PowerSetRequest(DisplayRequired) FAILED winerr={error}")
+            return False
+        _POWER_REQUEST_HANDLE = handle
+        _POWER_REQUEST_ACTIVE = True
+        _power_debug("PowerSetRequest(SystemRequired + DisplayRequired) ACTIVE")
+        return True
+    except Exception as exc:
+        _power_debug(f"Power request EXCEPTION {exc!r}")
+        return False
+
+
+def _clear_power_request():
+    global _POWER_REQUEST_HANDLE, _POWER_REQUEST_ACTIVE
+    handle = _POWER_REQUEST_HANDLE
+    _POWER_REQUEST_HANDLE = None
+    was_active = _POWER_REQUEST_ACTIVE
+    _POWER_REQUEST_ACTIVE = False
+    if not IS_WIN or not handle:
+        return
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        clear = kernel32.PowerClearRequest
+        clear.argtypes = [wintypes.HANDLE, ctypes.c_int]
+        clear.restype = wintypes.BOOL
+        close = kernel32.CloseHandle
+        close.argtypes = [wintypes.HANDLE]
+        close.restype = wintypes.BOOL
+        if was_active:
+            for request_type, label in (
+                (_POWER_REQUEST_SYSTEM_REQUIRED, "SystemRequired"),
+                (_POWER_REQUEST_DISPLAY_REQUIRED, "DisplayRequired"),
+            ):
+                if not clear(handle, request_type):
+                    _power_debug(f"PowerClearRequest({label}) FAILED winerr={ctypes.get_last_error()}")
+        if not close(handle):
+            _power_debug(f"CloseHandle(power request) FAILED winerr={ctypes.get_last_error()}")
+        else:
+            _power_debug("Power request cleared and handle closed")
+    except Exception as exc:
+        _power_debug(f"Power request cleanup EXCEPTION {exc!r}")
+
+
+def start_alarm_awake_request():
+    """Request that Windows keep the system awake while an alarm is pending/ringing."""
+    global _ALARM_POWER_REQUEST_HANDLE, _ALARM_POWER_REQUEST_ACTIVE
+    if not IS_WIN:
+        return False
+    if _ALARM_POWER_REQUEST_HANDLE is not None and _ALARM_POWER_REQUEST_ACTIVE:
+        return True
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        create = kernel32.PowerCreateRequest
+        create.argtypes = [ctypes.POINTER(_REASON_CONTEXT)]
+        create.restype = wintypes.HANDLE
+        set_request = kernel32.PowerSetRequest
+        set_request.argtypes = [wintypes.HANDLE, ctypes.c_int]
+        set_request.restype = wintypes.BOOL
+        context = _REASON_CONTEXT()
+        context.Version = 0
+        context.Flags = _POWER_REQUEST_CONTEXT_SIMPLE_STRING
+        context.SimpleReasonString = "Zzzapp: keep Windows awake for an active alarm"
+        handle = create(ctypes.byref(context))
+        if not handle or handle == wintypes.HANDLE(-1).value:
+            _power_debug(f"Alarm PowerCreateRequest FAILED winerr={ctypes.get_last_error()}")
+            return False
+        if not set_request(handle, _POWER_REQUEST_SYSTEM_REQUIRED):
+            error = ctypes.get_last_error()
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel32.CloseHandle.restype = wintypes.BOOL
+            kernel32.CloseHandle(handle)
+            _power_debug(f"Alarm PowerSetRequest(SystemRequired) FAILED winerr={error}")
+            return False
+        _ALARM_POWER_REQUEST_HANDLE = handle
+        _ALARM_POWER_REQUEST_ACTIVE = True
+        _power_debug("Alarm PowerSetRequest(SystemRequired) ACTIVE")
+        return True
+    except Exception as exc:
+        _power_debug(f"Alarm PowerRequest EXCEPTION {exc!r}")
+        return False
+
+
+def release_alarm_awake_request():
+    """Release the separate keep-awake request owned by the alarm."""
+    global _ALARM_POWER_REQUEST_HANDLE, _ALARM_POWER_REQUEST_ACTIVE
+    handle = _ALARM_POWER_REQUEST_HANDLE
+    _ALARM_POWER_REQUEST_HANDLE = None
+    was_active = _ALARM_POWER_REQUEST_ACTIVE
+    _ALARM_POWER_REQUEST_ACTIVE = False
+    if not IS_WIN or not handle:
+        return
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        clear = kernel32.PowerClearRequest
+        clear.argtypes = [wintypes.HANDLE, ctypes.c_int]
+        clear.restype = wintypes.BOOL
+        close = kernel32.CloseHandle
+        close.argtypes = [wintypes.HANDLE]
+        close.restype = wintypes.BOOL
+        if was_active and not clear(handle, _POWER_REQUEST_SYSTEM_REQUIRED):
+            _power_debug(f"Alarm PowerClearRequest FAILED winerr={ctypes.get_last_error()}")
+        if not close(handle):
+            _power_debug(f"Alarm CloseHandle FAILED winerr={ctypes.get_last_error()}")
+        else:
+            _power_debug("Alarm power request cleared")
+    except Exception as exc:
+        _power_debug(f"Alarm PowerRequest cleanup EXCEPTION {exc!r}")
+
+
+def _last_input_tick():
+    if not IS_WIN:
+        return None
+    try:
+        info = _LASTINPUTINFO()
+        info.cbSize = ctypes.sizeof(_LASTINPUTINFO)
+        fn = ctypes.windll.user32.GetLastInputInfo
+        fn.argtypes = [ctypes.POINTER(_LASTINPUTINFO)]
+        fn.restype = wintypes.BOOL
+        return int(info.dwTime) if fn(ctypes.byref(info)) else None
+    except Exception as exc:
+        _power_debug(f"GetLastInputInfo EXCEPTION {exc!r}")
+        return None
+
+
+def _ddc_set_power(value):
+    """Send an MCCS VCP D6 power-mode command only when the monitor advertises it."""
+    if not IS_WIN:
+        return 0, 0
+    dxva2 = None
+    try:
+        dxva2 = ctypes.WinDLL("Dxva2", use_last_error=True)
+        get_count = dxva2.GetNumberOfPhysicalMonitorsFromHMONITOR
+        get_count.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        get_count.restype = wintypes.BOOL
+        get_physical = dxva2.GetPhysicalMonitorsFromHMONITOR
+        get_physical.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(_PHYSICAL_MONITOR)]
+        get_physical.restype = wintypes.BOOL
+        set_vcp = dxva2.SetVCPFeature
+        set_vcp.argtypes = [wintypes.HANDLE, wintypes.BYTE, wintypes.DWORD]
+        set_vcp.restype = wintypes.BOOL
+        destroy = dxva2.DestroyPhysicalMonitors
+        destroy.argtypes = [wintypes.DWORD, ctypes.POINTER(_PHYSICAL_MONITOR)]
+        destroy.restype = wintypes.BOOL
+        get_caps_len = dxva2.GetCapabilitiesStringLength
+        get_caps_len.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        get_caps_len.restype = wintypes.BOOL
+        get_caps = dxva2.CapabilitiesRequestAndCapabilitiesReply
+        get_caps.argtypes = [wintypes.HANDLE, ctypes.c_char_p, wintypes.DWORD]
+        get_caps.restype = wintypes.BOOL
+    except Exception as exc:
+        _power_debug(f"DDC/CI DLL/API load failed: {exc!r}")
+        return 0, 0
+
+    handles = []
+    callback_type = ctypes.WINFUNCTYPE(
+        wintypes.BOOL, wintypes.HANDLE, wintypes.HDC,
+        ctypes.POINTER(wintypes.RECT), wintypes.LPARAM
+    )
+
+    @callback_type
+    def _collect(hmonitor, _hdc, _rect, _data):
+        handles.append(hmonitor)
+        return True
+
+    try:
+        enum = ctypes.windll.user32.EnumDisplayMonitors
+        enum.argtypes = [wintypes.HDC, ctypes.POINTER(wintypes.RECT), callback_type, wintypes.LPARAM]
+        enum.restype = wintypes.BOOL
+        if not enum(None, None, _collect, 0):
+            _power_debug(f"EnumDisplayMonitors failed winerr={ctypes.get_last_error()}")
+            return 0, 0
+    except Exception as exc:
+        _power_debug(f"EnumDisplayMonitors exception: {exc!r}")
+        return 0, 0
+
+    attempted = succeeded = 0
+    seen = set()
+    for hmonitor in handles:
+        key = int(hmonitor) if isinstance(hmonitor, int) else int(ctypes.cast(hmonitor, ctypes.c_void_p).value or 0)
+        if key in seen:
+            continue
+        seen.add(key)
+        count = wintypes.DWORD(0)
+        try:
+            if not get_count(hmonitor, ctypes.byref(count)) or not count.value:
+                continue
+            physical = (_PHYSICAL_MONITOR * count.value)()
+            if not get_physical(hmonitor, count.value, physical):
+                _power_debug(f"GetPhysicalMonitors failed winerr={ctypes.get_last_error()}")
+                continue
+            try:
+                for monitor in physical:
+                    description = str(monitor.szPhysicalMonitorDescription).strip()
+                    caps_len = wintypes.DWORD(0)
+                    advertised = None
+                    if get_caps_len(monitor.hPhysicalMonitor, ctypes.byref(caps_len)) and caps_len.value:
+                        caps_buffer = ctypes.create_string_buffer(caps_len.value + 1)
+                        if get_caps(monitor.hPhysicalMonitor, caps_buffer, len(caps_buffer)):
+                            caps_text = caps_buffer.value.decode("ascii", errors="ignore")
+                            match = re.search(r"\bD6(?:\(([^)]*)\))?", caps_text, re.IGNORECASE)
+                            if match and match.group(1) is not None:
+                                advertised = {
+                                    int(item, 16) for item in re.findall(r"[0-9A-Fa-f]{2}", match.group(1))
+                                }
+                    if value == _DDC_POWER_OFF and advertised is None:
+                        _power_debug(
+                            f"DDC VCP D6=0x{value:02X} skipped for {description!r}; "
+                            f"safe DPMS-off support could not be verified"
+                        )
+                        continue
+                    if advertised is not None and value not in advertised and value != _DDC_POWER_ON:
+                        _power_debug(
+                            f"DDC VCP D6=0x{value:02X} skipped for {description!r}; "
+                            f"monitor advertises {sorted(advertised)} only"
+                        )
+                        continue
+                    attempted += 1
+                    ok = bool(set_vcp(monitor.hPhysicalMonitor, _DDC_POWER_FEATURE, value))
+                    if ok:
+                        succeeded += 1
+                    _power_debug(
+                        f"DDC VCP D6=0x{value:02X} monitor={description!r} "
+                        f"success={ok} advertised={sorted(advertised) if advertised is not None else 'unspecified'} "
+                        f"winerr={0 if ok else ctypes.get_last_error()}"
+                    )
+            finally:
+                destroy(count.value, physical)
+        except Exception as exc:
+            _power_debug(f"DDC monitor enumeration exception: {exc!r}")
+    return attempted, succeeded
+
+
+def release_system_awake_request():
+    global _SCREEN_OFF_HOLD_ACTIVE, _SCREEN_OFF_LAST_INPUT
+    _clear_power_request()
+    if IS_WIN:
+        _set_execution_state(ES_CONTINUOUS)
+    _SCREEN_OFF_HOLD_ACTIVE = False
+    _SCREEN_OFF_LAST_INPUT = None
+
+
+def monitor_off():
+    """Power down physical monitors through DDC/CI, without broadcasting Windows screen-off."""
+    global _SCREEN_OFF_HOLD_ACTIVE, _SCREEN_OFF_LAST_INPUT
+    if not IS_WIN:
+        return 0
+    power_request_ok = _start_power_request()
+    # Keep Windows' logical display active while DDC/CI turns off the physical panel.
+    # This avoids using WM_MONITORPOWER, which can start Modern Standby on this laptop.
+    legacy_request_ok = _set_execution_state(
+        ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED
+    ) != 0
+    _SCREEN_OFF_LAST_INPUT = _last_input_tick()
+    _SCREEN_OFF_HOLD_ACTIVE = power_request_ok or legacy_request_ok
+    attempted, succeeded = _ddc_set_power(_DDC_POWER_OFF)
+    _power_debug(
+        f"ScreenOff DDC result: monitors={attempted}, success={succeeded}, "
+        f"PowerRequest={power_request_ok}, SetThreadExecutionState={legacy_request_ok}"
+    )
+    if succeeded <= 0:
+        release_system_awake_request()
+    return succeeded
 
 
 def monitor_on():
-    """Kararmış monitörü 'fareyi oynatmışım gibi' uyandırır (bilgisayar uykuda değilse)."""
+    """Restore physical monitors through DDC/CI and release the temporary sleep block."""
     if not IS_WIN:
-        return
-    try:
-        k32, u32 = ctypes.windll.kernel32, ctypes.windll.user32
-        k32.SetThreadExecutionState(0x00000002 | 0x00000001)   # ekran/sistem boşta sayacını sıfırla
-        u32.SendMessageW(0xFFFF, 0x0112, 0xF170, -1)           # SC_MONITORPOWER: aç
-        u32.mouse_event(0x0001, 1, 0, 0, 0)                    # imleci 1 px oynat ve geri al
-        u32.mouse_event(0x0001, -1, 0, 0, 0)
-    except Exception:
-        pass
+        return 0
+    attempted, succeeded = _ddc_set_power(_DDC_POWER_ON)
+    _power_debug(f"WakeScreen DDC result: monitors={attempted}, success={succeeded}")
+    release_system_awake_request()
+    return succeeded
 
 
 # ---------------------------------------------------------------- ses seviyesi (pycaw)
@@ -451,6 +955,7 @@ def png_bytes(img):
 
 
 ICON_PNG = b""
+ICON_512_PNG = b""
 
 
 # ---------------------------------------------------------------- ses efekti
@@ -505,6 +1010,11 @@ class Bridge(QObject):
     extend_req = Signal(int)
     wake_req = Signal()
     screenoff_req = Signal()
+    alarm_start_req = Signal(int, str)
+    alarm_select_req = Signal(str)
+    alarm_toggle_req = Signal()
+    alarm_stop_req = Signal()
+    alarm_snooze_req = Signal()
     update_found = Signal(str, str)
     mouse_move = Signal(int, int)
     mouse_click = Signal(str)
@@ -520,29 +1030,131 @@ class Shared:
         self.running = False
         self.end_epoch = 0.0
         self.action = "shutdown"
+        self.alarms = []
+        self.selected_alarm_id = None
 
     def set(self, running, end_epoch=0.0, action="shutdown"):
         with self.lock:
             self.running, self.end_epoch, self.action = running, end_epoch, action
 
+    def set_alarms(self, alarms, selected_alarm_id):
+        now = time.time()
+        rows = []
+        with self.lock:
+            for alarm in alarms:
+                state = str(alarm.get("state", "ready"))
+                remaining = (max(0, math.ceil(float(alarm.get("end_epoch", 0) or 0) - now))
+                             if state == "running"
+                             else max(0, int(alarm.get("remaining", 0) or 0)))
+                rows.append({
+                    "id": str(alarm.get("id", "")),
+                    "title": str(alarm.get("title", "")),
+                    "state": state,
+                    "remaining": remaining,
+                    "duration": max(1, int(alarm.get("duration", 1) or 1)),
+                    "end_epoch": float(alarm.get("end_epoch", 0) or 0)
+                })
+            self.alarms = rows
+            self.selected_alarm_id = selected_alarm_id
+
     def snapshot(self):
         with self.lock:
-            rem = max(0, math.ceil(self.end_epoch - time.time())) if self.running else 0
-            return {"running": self.running, "remaining": rem, "action": self.action}
-
+            now = time.time()
+            rem = max(0, math.ceil(self.end_epoch - now)) if self.running else 0
+            alarms = []
+            for item in self.alarms:
+                row = dict(item)
+                if row["state"] == "running":
+                    row["remaining"] = max(0, math.ceil(row["end_epoch"] - now))
+                alarms.append(row)
+            selected = next((a for a in alarms if a["id"] == self.selected_alarm_id), None)
+            if selected:
+                state = selected["state"]
+                alarm = {
+                    "id": selected["id"],
+                    "active": state == "running",
+                    "paused": state == "paused",
+                    "ringing": state == "ringing",
+                    "state": state,
+                    "remaining": selected["remaining"],
+                    "end_epoch": selected["end_epoch"],
+                    "duration": selected["duration"],
+                    "title": selected["title"]
+                }
+            else:
+                alarm = {
+                    "id": None, "active": False, "paused": False, "ringing": False,
+                    "state": "ready", "remaining": 0, "end_epoch": 0,
+                    "duration": 0, "title": ""
+                }
+            return {
+                "running": self.running, "remaining": rem, "action": self.action,
+                "alarm": alarm, "alarms": alarms,
+                "selected_alarm_id": self.selected_alarm_id
+            }
 
 SHARED = Shared()
 
-MANIFEST = json.dumps({"name": "Zzzapp", "short_name": "Zzzapp", "start_url": "./",
-                       "display": "standalone", "background_color": "#0b0d10",
-                       "theme_color": "#0b0d10",
-                       "icons": [{"src": "icon.png", "sizes": "192x192", "type": "image/png"}]})
+MANIFEST = json.dumps({
+    "id": "./",
+    "name": "Zzzapp — UNYS",
+    "short_name": "Zzzapp",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "display_override": ["standalone", "minimal-ui"],
+    "background_color": "#0b0d10",
+    "theme_color": "#0b0d10",
+    "icons": [
+        {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+        {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+    ]
+})
+
+SERVICE_WORKER_JS = r"""const CACHE = "zzzapp-shell-v1.4";
+const SHELL = ["./", "./manifest.json", "./icon-192.png", "./icon-512.png"];
+self.addEventListener("install", event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+self.addEventListener("activate", event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(
+    keys.filter(key => key !== CACHE).map(key => caches.delete(key))
+  )).then(() => self.clients.claim()));
+});
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.pathname.endsWith("/state")) return;
+  if (request.mode === "navigate") {
+    event.respondWith(fetch(request).then(response => {
+      if (response.ok) caches.open(CACHE).then(cache => cache.put("./", response.clone()));
+      return response;
+    }).catch(() => caches.match("./")));
+    return;
+  }
+  if (url.pathname.endsWith("/manifest.json") || /icon-(192|512)\\.png$/.test(url.pathname)) {
+    event.respondWith(caches.match(request).then(cached =>
+      cached || fetch(request).then(response => {
+        if (response.ok) caches.open(CACHE).then(cache => cache.put(request, response.clone()));
+        return response;
+      })
+    ));
+  }
+});
+"""
 
 PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#0b0d10"><meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png"><title>Zzzapp</title>
+<meta name="theme-color" content="#0b0d10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zzzapp">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<title>Zzzapp</title>
 <style>
 :root{--amber:#d9962b;--bg:#0b0d10;--line:#2c323c}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -557,7 +1169,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 .tab.on{background:#ffb43c22;color:var(--amber)}
 .drums{display:flex;align-items:center;gap:4px}
 .colon{font-size:34px;font-weight:bold;width:14px;text-align:center}
-.drum{position:relative;width:86px;height:220px;border-radius:16px;overflow:hidden;background:#171b21;border:1px solid var(--line)}
+.drum{position:relative;width:86px;height:220px;border-radius:16px;overflow:hidden;background:#171b21;border:1px solid var(--line);touch-action:pan-y}
 .list{height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;padding:88px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .list::-webkit-scrollbar{display:none}
 .it{height:44px;line-height:44px;text-align:center;font-size:36px;font-weight:bold;scroll-snap-align:center;opacity:0}
@@ -617,8 +1229,73 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 .mousebuttons .btn{flex:1}
 .touch-note{font-size:11px;opacity:.58;text-align:center;line-height:1.45}
 #status{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:14px;opacity:.7}
+/* v1.4: fit every mobile viewport, including notches and browser toolbars. */
+html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
+body{height:100vh;height:100dvh;min-height:100svh;min-height:100dvh;justify-content:flex-start;
+ gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom));}
+.navtabs{width:min(100%,560px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;flex-shrink:0;margin:0 auto}
+.navtabs .tab{min-width:0;min-height:44px;padding:8px 4px;font-size:clamp(10px,2.8vw,13px);white-space:nowrap}
+.view{flex:1;min-height:0;max-width:560px;margin:0 auto;overflow-y:auto;overscroll-behavior:contain;
+ justify-content:flex-start;padding:clamp(6px,1.8vh,14px) 2px calc(24px + env(safe-area-inset-bottom))}
+#setup,#run{width:100%;max-width:480px;gap:clamp(10px,2vh,16px)}
+.drum{width:clamp(70px,24vw,86px);height:220px;flex:0 1 86px}
+.win{top:88px}
+.chips{max-width:100%;gap:7px}
+.chip,.btn{min-height:42px}
+.chips .chip{padding:8px 11px;font-size:clamp(12px,3vw,15px)}
+#presets .chip{min-height:40px;padding:8px 10px}
+.go{width:76px;height:76px;flex-shrink:0}
+.touch-view,.keyboard-view{width:100%;max-width:480px;min-height:0}
+.padwrap{width:100%;height:min(48dvh,420px);min-height:210px;max-height:58dvh;flex:1 1 auto}
+.pad{width:100%}
+.mousebuttons .btn{min-height:50px}
+.install-hint{width:min(100%,560px);flex-shrink:0;text-align:center;color:#c49a54;font-size:10px;line-height:1.35;padding:0 6px}
+.install-hint.hidden{display:none!important}
+.alarm-view{width:100%;max-width:480px;justify-content:flex-start}
+.alarm-card{display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.8vh,14px);width:100%;padding:12px;
+ border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#191e25,#101318)}
+.alarm-heading{font-size:12px;letter-spacing:1px;font-weight:bold;color:#ffb43c}
+.alarm-drums{gap:5px}
+.alarm-drums .drum{width:clamp(64px,21vw,78px);height:136px;flex:0 1 78px}
+.alarm-drums .list{padding:46px 0}
+.alarm-drums .win{top:46px}
+.alarm-drums .colon{font-size:28px;width:10px}
+.alarm-drums.locked .drum{opacity:.78;pointer-events:none}
+.alarm-title{width:100%;min-height:48px;border:1px solid #343b46;border-radius:12px;background:#0e1218;color:#f2d5a0;
+ padding:10px 12px;font:15px Consolas,monospace;user-select:text;-webkit-user-select:text}
+.alarm-select{width:100%;min-height:42px;border:1px solid #343b46;border-radius:12px;
+ background:#0e1218;color:#ffb43c;padding:8px 10px;font:14px Consolas,monospace}
+.alarm-pickers{display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.alarm-pickers label{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0;text-align:center;color:#9b7a44;font-size:10px}
+.alarm-pickers input{width:100%;min-width:0;min-height:58px;text-align:center;border:1px solid #343b46;border-radius:12px;
+ background:#0e1218;color:#ffb43c;font: bold 26px Consolas,monospace;padding:6px;appearance:textfield}
+.alarm-pickers input::-webkit-inner-spin-button,.alarm-pickers input::-webkit-outer-spin-button{appearance:none;margin:0}
+.alarm-pickers b{font-size:22px;padding-top:16px}
+.alarm-status{font-size:12px;color:#aab1bb;text-align:center;min-height:18px}
+.alarm-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%}
+.alarm-actions .btn{flex:1 1 30%;min-width:92px;font-size:12px;padding:8px 10px}
+.alarm-primary{border-color:#b78029;background:#ffb43c18}
+.key-entry{flex-shrink:0}
+#keyInput{min-height:54px;font-size:16px}
+.key-row .btn{min-height:44px}
+#status{bottom:calc(4px + env(safe-area-inset-bottom));font-size:11px;padding:0 10px;pointer-events:none}
+@media(max-height:690px){
+ body{gap:5px;padding-top:calc(5px + env(safe-area-inset-top))}
+ .view{padding-top:4px;gap:9px}
+ .drum{height:180px}
+ .win{top:68px}
+ .alarm-drums .drum{height:128px}
+ .alarm-drums .list{padding:42px 0}
+ .alarm-drums .win{top:42px}
+ .padwrap{height:40dvh;min-height:180px}
+ .touch-note{font-size:10px}
+}
+@media(min-width:700px){
+ body{padding-left:20px;padding-right:20px}
+}
 </style></head><body>
-<div class="tabs navtabs"><button class="tab on" id="tabTimer">{{tab_timer}}</button><button class="tab" id="tabTouch">{{tab_touch}}</button><button class="tab" id="tabKeyboard">{{tab_keyboard}}</button></div>
+<div class="tabs navtabs"><button class="tab on" id="tabTimer">{{tab_timer}}</button><button class="tab" id="tabAlarm">{{tab_alarm}}</button><button class="tab" id="tabTouch">{{tab_touch}}</button><button class="tab" id="tabKeyboard">{{tab_keyboard}}</button></div>
+<div id="installHint" class="install-hint hidden"></div>
 <div id="setup" class="view">
  <div class="tabs"><button class="tab on" id="tdur">{{mode_dur}}</button><button class="tab" id="tclk">{{mode_clk}}</button></div>
  <div class="drums">
@@ -683,18 +1360,74 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   </div>
   <div class="touch-note">{{keyboard_note}}<br>{{touch_note}}</div>
  </div>
+ <div id="alarm" class="view alarm-view hidden">
+  <div class="alarm-card">
+   <div class="alarm-heading">{{alarm_page_title}}</div>
+   <select id="phoneAlarmList" class="alarm-select" aria-label="{{alarm_page_title}}">
+    <option value="">{{alarm_new}}</option>
+   </select>
+   <div class="drums alarm-drums" id="alarmDrums">
+    <div class="drum" id="adh"><div class="win"></div><div class="shade"></div></div><div class="colon">:</div>
+    <div class="drum" id="adm"><div class="win"></div><div class="shade"></div></div><div class="colon">:</div>
+    <div class="drum" id="ads"><div class="win"></div><div class="shade"></div></div>
+   </div>
+   <input id="phoneAlarmTitle" class="alarm-title" type="text" maxlength="80"
+    placeholder="{{alarm_placeholder}}" autocomplete="off">
+   <div id="phoneAlarmStatus" class="alarm-status">{{alarm_idle_phone}}</div>
+   <div class="alarm-actions">
+    <button class="btn alarm-primary" id="phoneAlarmToggle">{{alarm_start_phone}}</button>
+    <button class="btn hidden" id="phoneAlarmSnooze">{{alarm_snooze_phone}}</button>
+    <button class="btn stop hidden" id="phoneAlarmStop">{{alarm_stop_phone}}</button>
+   </div>
+   <div class="touch-note">{{touch_note}}</div>
+  </div>
+ </div>
  <div id="status"></div>
+<div id="bootError" class="hidden" role="alert" aria-live="assertive"></div>
+<script>
+(function(){
+  function showError(message){
+    const box=document.getElementById('bootError');
+    if(!box)return;
+    box.classList.remove('hidden');
+    box.textContent='Zzzapp mobile script error: '+String(message||'Unknown JavaScript error');
+  }
+  window.addEventListener('error',event=>showError(event.message||'Script failed to load'));
+  window.addEventListener('unhandledrejection',event=>{
+    const reason=event.reason;
+    showError(reason&&reason.message?reason.message:String(reason));
+  });
+})();
+</script>
 <script>
 const $=s=>document.querySelector(s), ITEM=44;
 const pad=n=>String(n).padStart(2,'0');
 const A={shutdown:'{{act_shutdown}}',sleep:'{{act_sleep}}',hibernate:'{{act_hibernate}}',restart:'{{act_restart}}',lock:'{{act_lock}}',logoff:'{{act_logoff}}'};
+let tickAudio=null;
+function unlockTickAudio(){
+ const AudioCtor=window.AudioContext||window.webkitAudioContext;
+ if(!AudioCtor)return;
+ try{if(!tickAudio)tickAudio=new AudioCtor();if(tickAudio.state==='suspended')tickAudio.resume().catch(()=>{})}catch(e){}
+}
+function playTick(){
+ if(!tickAudio||tickAudio.state!=='running')return;
+ try{
+  const now=tickAudio.currentTime,osc=tickAudio.createOscillator(),gain=tickAudio.createGain();
+  osc.type='sine';osc.frequency.setValueAtTime(1180,now);
+  gain.gain.setValueAtTime(0.0001,now);gain.gain.exponentialRampToValueAtTime(0.055,now+0.002);
+  gain.gain.exponentialRampToValueAtTime(0.0001,now+0.022);
+  osc.connect(gain);gain.connect(tickAudio.destination);osc.start(now);osc.stop(now+0.024);
+ }catch(e){}
+}
+document.addEventListener('pointerdown',unlockTickAudio,{capture:true,passive:true});
+document.addEventListener('keydown',unlockTickAudio,{capture:true});
 function mkDrum(el,max){
   const list=document.createElement('div');list.className='list';
   const items=[];el.maxv=max;
   for(let i=0;i<=max;i++){const d=document.createElement('div');d.className='it';d.textContent=pad(i);list.appendChild(d);items.push(d)}
   el.prepend(list);
   let last=-1;
-  function paint(){
+  function paint(userDriven=false){
     const st=list.scrollTop/ITEM,c=Math.round(st);
     for(let i=Math.max(0,Math.floor(st)-3);i<=Math.min(el.maxv,Math.ceil(st)+3);i++){
       const a=(i-st)*0.6,sc=Math.cos(a),it=items[i];
@@ -702,15 +1435,21 @@ function mkDrum(el,max){
       it.style.opacity=Math.pow(Math.max(0,sc),1.5);
       it.style.transform='scaleY('+sc+') scaleX('+(0.88+0.12*sc)+')';
     }
-    if(c!==last){if(last>=0&&navigator.vibrate)navigator.vibrate(4);last=c}
+    if(c!==last){
+      if(last>=0&&userDriven){playTick();if(navigator.vibrate)navigator.vibrate(4)}
+      last=c;
+    }
   }
-  list.addEventListener('scroll',paint,{passive:true});
+  list.addEventListener('scroll',e=>paint(e.isTrusted),{passive:true});
   el.get=()=>Math.max(0,Math.min(el.maxv,Math.round(list.scrollTop/ITEM)));
-  el.set=v=>{list.scrollTop=v*ITEM;paint()};
+  el.set=v=>{const next=Math.max(0,Math.min(el.maxv,Math.round(v)));if(el.get()===next)return;list.scrollTop=next*ITEM;paint(false)};
   el.setMax=m=>{el.maxv=m;items.forEach((it,i)=>it.style.display=i>m?'none':'');if(el.get()>m)el.set(m);else paint()};
   return el;
 }
 const dh=mkDrum($('#dh'),99),dm=mkDrum($('#dm'),59),ds=mkDrum($('#ds'),59);
+const adh=mkDrum($('#adh'),99),adm=mkDrum($('#adm'),59),ads=mkDrum($('#ads'),59);
+function setAlarmDrums(total){const sec=Math.max(0,Math.floor(total||0));adh.set(Math.floor(sec/3600));adm.set(Math.floor(sec%3600/60));ads.set(sec%60)}
+function alarmDrumSeconds(){return adh.get()*3600+adm.get()*60+ads.get()}
 const store=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}, load=(k,d)=>{try{return localStorage.getItem(k)||d}catch(e){return d}};
 function setDur(sec){dh.set(Math.floor(sec/3600));dm.set(Math.floor(sec%3600/60));ds.set(sec%60)}
 let mode='dur',action=load('act','shutdown'),durSaved=parseInt(load('dur','1800'))||1800;
@@ -732,26 +1471,71 @@ function seconds(){
   return Math.max(1,Math.ceil((t-now)/1000));
 }
 function markAct(){document.querySelectorAll('#acts .chip').forEach(b=>b.classList.toggle('on',b.dataset.a===action))}
-requestAnimationFrame(()=>requestAnimationFrame(()=>{setDur(durSaved);markAct()}));
+requestAnimationFrame(()=>requestAnimationFrame(()=>{setDur(durSaved);setAlarmDrums(60);markAct()}));
 document.querySelectorAll('.chip[data-m]').forEach(b=>b.onclick=()=>setDur(parseInt(b.dataset.m)*60));
 document.querySelectorAll('#acts .chip').forEach(b=>b.onclick=()=>{action=b.dataset.a;store('act',action);markAct()});
 $('#tdur').onclick=()=>setMode('dur');$('#tclk').onclick=()=>setMode('clk');
 
 let running=false,endLocal=0,online=true,curAct='shutdown',activeView='timer';
+let phoneAlarm={active:false,paused:false,ringing:false,remaining:0,title:''},phoneAlarms=[],selectedAlarmId='',alarmEndLocal=0,pwaNotice='';
 const fmt=s=>pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60);
 async function poll(){
   try{const r=await fetch('state',{cache:'no-store'});const s=await r.json();
-    online=true;running=s.running;curAct=s.action;endLocal=Date.now()+s.remaining*1000}
+    online=true;running=s.running;curAct=s.action;endLocal=Date.now()+s.remaining*1000;
+    phoneAlarm=s.alarm||phoneAlarm;
+    phoneAlarms=Array.isArray(s.alarms)?s.alarms:[];
+    selectedAlarmId=s.selected_alarm_id||'';
+    alarmEndLocal=phoneAlarm.active&&phoneAlarm.end_epoch
+      ? phoneAlarm.end_epoch*1000 : Date.now()+(phoneAlarm.remaining||0)*1000}
   catch(e){online=false}
   render();
 }
+function refreshPhoneAlarmList(){
+  const select=$('#phoneAlarmList');
+  if(!select)return;
+  const desired=[{id:'',title:'{{alarm_new}}',state:'ready',remaining:0},...phoneAlarms];
+  const signature=desired.map(a=>[a.id,a.title].join('|')).join('\\n');
+  if(select.dataset.signature!==signature){
+    select.replaceChildren();
+    desired.forEach(a=>{
+      const option=document.createElement('option');
+      option.value=a.id;
+      select.appendChild(option);
+    });
+    select.dataset.signature=signature;
+  }
+  desired.forEach((a,index)=>{
+    const option=select.options[index];
+    const state=a.state==='running'?'{{alarm_status_running}}':
+      a.state==='paused'?'{{alarm_status_paused}}':
+      a.state==='ringing'?'{{alarm_status_ringing}}':'{{alarm_status_ready}}';
+    option.textContent=a.id
+      ? (a.title||'{{alarm_placeholder}}')+' · '+fmt(a.remaining)+' · '+state
+      : a.title;
+  });
+  select.value=selectedAlarmId;
+}
 function render(){
+  refreshPhoneAlarmList();
   const timerView=activeView==='timer';
   $('#setup').classList.toggle('hidden',!timerView||running);
   $('#run').classList.toggle('hidden',!timerView||!running);
   $('#touch').classList.toggle('hidden',activeView!=='touch');
   $('#keyboard').classList.toggle('hidden',activeView!=='keyboard');
+  $('#alarm').classList.toggle('hidden',activeView!=='alarm');
   let msg='';
+  const alarmRemaining=phoneAlarm.active?Math.max(0,Math.ceil((alarmEndLocal-Date.now())/1000)):(phoneAlarm.remaining||0);
+  if(phoneAlarm.id){setAlarmDrums(alarmRemaining);$('#alarmDrums').classList.add('locked')}
+  else $('#alarmDrums').classList.remove('locked');
+  const alarmLabel=phoneAlarm.ringing?'{{alarm_ringing}}':
+    phoneAlarm.active?'{{alarm_run_phone}}':phoneAlarm.paused?'{{alarm_paused_phone}}':'{{alarm_idle_phone}}';
+  $('#phoneAlarmStatus').textContent=(phoneAlarm.title?phoneAlarm.title+' · ':'')+alarmLabel;
+  $('#phoneAlarmToggle').textContent=phoneAlarm.ringing?'{{alarm_dismiss_phone}}':
+    phoneAlarm.active?'{{alarm_pause_phone}}':phoneAlarm.paused?'{{alarm_resume_phone}}':'{{alarm_start_phone}}';
+  $('#phoneAlarmSnooze').classList.toggle('hidden',!phoneAlarm.ringing);
+  $('#phoneAlarmStop').classList.toggle('hidden',!phoneAlarm.active&&!phoneAlarm.paused&&!phoneAlarm.ringing);
+  $('#phoneAlarmTitle').disabled=!!phoneAlarm.id;
+  if(pwaNotice)msg=pwaNotice;
   const rem=Math.max(0,Math.ceil((endLocal-Date.now())/1000));
   if(running){
     $('#act').textContent=A[curAct]||'';
@@ -774,12 +1558,14 @@ function setPhoneView(view){
   }
   activeView=view;
   $('#tabTimer').classList.toggle('on',view==='timer');
+  $('#tabAlarm').classList.toggle('on',view==='alarm');
   $('#tabTouch').classList.toggle('on',view==='touch');
   $('#tabKeyboard').classList.toggle('on',view==='keyboard');
   render();
   if(view==='keyboard')$('#keyInput').focus({preventScroll:true});
 }
 $('#tabTimer').onclick=()=>setPhoneView('timer');
+$('#tabAlarm').onclick=()=>setPhoneView('alarm');
 $('#tabTouch').onclick=()=>setPhoneView('touch');
 $('#tabKeyboard').onclick=()=>setPhoneView('keyboard');
 
@@ -944,16 +1730,75 @@ $('#rightClick').onclick=()=>postMouse('mouse/click',{button:'right'});
 $('#go').onclick=()=>{const s=seconds();if(s<=0)return;if(mode==='dur')store('dur',s);send('start',{seconds:s,action:action})};
 $('#plus').onclick=()=>send('extend',{seconds:900});
 $('#cancel').onclick=()=>send('cancel');
+$('#phoneAlarmToggle').onclick=()=>{
+  if(phoneAlarm.ringing){send('alarm/stop');return}
+  if(phoneAlarm.id){send('alarm/toggle');return}
+  const seconds=alarmDrumSeconds();
+  if(seconds>0)send('alarm/start',{seconds,title:$('#phoneAlarmTitle').value});
+  else $('#phoneAlarmStatus').textContent='{{alarm_seconds}}';
+};
+$('#phoneAlarmSnooze').onclick=()=>send('alarm/snooze');
+$('#phoneAlarmStop').onclick=()=>send('alarm/stop');
+$('#phoneAlarmList').onchange=()=>{
+  selectedAlarmId=$('#phoneAlarmList').value;
+  send('alarm/select',{id:selectedAlarmId});
+};
 function flash(b){b.style.background='#ffb43c33';setTimeout(()=>b.style.background='',450)}
 document.querySelectorAll('.wake').forEach(b=>b.onclick=()=>{send('wake');flash(b)});
 document.querySelectorAll('.soff').forEach(b=>b.onclick=()=>{send('screenoff');flash(b)});
+
+// Install support: Android's native install prompt appears only on a secure HTTPS origin.
+// On iOS, use Safari's Share menu and choose "Add to Home Screen".
+let installPrompt=null;
+const installHint=$('#installHint');
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+if(isIOS&&!isStandalone){
+  installHint.textContent='{{install_ios}}';
+  installHint.classList.remove('hidden');
+}
+window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault();installPrompt=event;
+  installHint.textContent='{{install_available}}';
+  installHint.classList.remove('hidden');
+  installHint.style.cursor='pointer';
+});
+installHint.addEventListener('click',async()=>{
+  if(installPrompt){await installPrompt.prompt();installPrompt=null;}
+});
+window.addEventListener('appinstalled',()=>{installPrompt=null;installHint.textContent='{{install_done}}'});
+if('serviceWorker' in navigator && window.isSecureContext){
+  navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
+}else if(location.protocol==='http:'&&!['localhost','127.0.0.1'].includes(location.hostname)){
+  pwaNotice={{pwa_https_note}};
+}
 setInterval(render,250);setInterval(poll,2000);poll();
+document.documentElement.dataset.zzzappMobileReady='true';
 </script></body></html>"""
 
 
 def render_page():
-    return re.sub(r"\{\{(\w+)\}\}", lambda m: t(m.group(1)), PAGE).replace('lang="en"', f'lang="{LANG}"')
+    # Render every inline script independently. The phone page has a small
+    # diagnostic bootstrap script before the main application script.
+    # Processing only the first <script> block would leave {{...}} tokens in
+    # the main script and make the whole mobile UI appear frozen.
+    def render_script(match):
+        script = match.group(2)
+        script = re.sub(
+            r"""(['"])\{\{(\w+)\}\}\1""",
+            lambda m: json.dumps(t(m.group(2)), ensure_ascii=False),
+            script
+        )
+        script = re.sub(
+            r"\{\{(\w+)\}\}",
+            lambda m: json.dumps(t(m.group(1)), ensure_ascii=False),
+            script
+        )
+        return match.group(1) + script + match.group(3)
 
+    rendered = re.sub(r"(<script>)([\s\S]*?)(</script>)", render_script, PAGE)
+    rendered = re.sub(r"\{\{(\w+)\}\}", lambda m: t(m.group(1)), rendered)
+    return rendered.replace('lang="en"', f'lang="{LANG}"')
 
 def make_handler(token, bridge, page):
     prefix = f"/{token}/"
@@ -994,8 +1839,12 @@ def make_handler(token, bridge, page):
                 self._send(200, json.dumps(SHARED.snapshot()))
             elif rest == "manifest.json":
                 self._send(200, MANIFEST, "application/manifest+json")
-            elif rest == "icon.png":
+            elif rest == "sw.js":
+                self._send(200, SERVICE_WORKER_JS, "application/javascript; charset=utf-8")
+            elif rest in ("icon.png", "icon-192.png"):
                 self._send(200, ICON_PNG, "image/png")
+            elif rest == "icon-512.png":
+                self._send(200, ICON_512_PNG or ICON_PNG, "image/png")
             else:
                 self._send(404, "")
         def do_POST(self):
@@ -1011,6 +1860,7 @@ def make_handler(token, bridge, page):
                 data = json.loads(self.rfile.read(length) or b"{}")
                 sec = int(data.get("seconds", 0))
                 act = str(data.get("action", "shutdown"))
+                alarm_id = str(data.get("id", ""))[:32]
             except Exception:
                 self._send(400, '{"ok":false}')
                 return
@@ -1022,6 +1872,20 @@ def make_handler(token, bridge, page):
                 bridge.extend_req.emit(sec)
             elif rest == "cancel":
                 bridge.cancel_req.emit()
+            elif rest == "alarm/start":
+                title = str(data.get("title", ""))[:80]
+                if not 1 <= sec <= 99 * 3600 + 59 * 60 + 59:
+                    self._send(400, '{"ok":false,"error":"seconds_out_of_range"}')
+                    return
+                bridge.alarm_start_req.emit(sec, title)
+            elif rest == "alarm/select":
+                bridge.alarm_select_req.emit(alarm_id)
+            elif rest == "alarm/toggle":
+                bridge.alarm_toggle_req.emit()
+            elif rest == "alarm/stop":
+                bridge.alarm_stop_req.emit()
+            elif rest == "alarm/snooze":
+                bridge.alarm_snooze_req.emit()
             elif rest == "wake":
                 bridge.wake_req.emit()
             elif rest == "screenoff":
@@ -1399,6 +2263,18 @@ class IconButton(QWidget):
                 p.drawLine(QPointF(cx + math.cos(a) * (r1 + 1.5), cy + math.sin(a) * (r1 + 1.5)),
                            QPointF(cx + math.cos(a) * r2, cy + math.sin(a) * r2))
             return
+        if self.mode in ("screen_off", "screen_on"):
+            col = QColor("#3ddc84" if self.mode == "screen_on" else "#ff5c5c")
+            col.setAlpha(255 if self.hover else 190)
+            p.setPen(QPen(col, 1.7, Qt.SolidLine, Qt.RoundCap))
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(QRectF(cx - 7, cy - 6, 14, 10), 2, 2)
+            p.drawLine(QPointF(cx, cy + 4), QPointF(cx, cy + 6))
+            p.drawLine(QPointF(cx - 4, cy + 7), QPointF(cx + 4, cy + 7))
+            p.setPen(Qt.NoPen)
+            p.setBrush(col)
+            p.drawEllipse(QPointF(cx + 4, cy - 2), 1.3, 1.3)
+            return
         if self.mode in ("next", "prev"):
             p.setPen(QPen(small, 2, Qt.SolidLine, Qt.RoundCap, Qt.MiterJoin))
             direction = 1 if self.mode == "next" else -1
@@ -1636,6 +2512,7 @@ class Main(QWidget):
         self.fired = False
         self.warned = False
         self.screen_done = False
+        self.screen_is_off = False
         self.end_epoch = 0.0
         self.run_action = self.action
         self.fade_orig = None
@@ -1649,6 +2526,8 @@ class Main(QWidget):
         self._drag = None
         self._last_wd = time.time()
         self._mouse_button_times = {}
+        self.alarms = []
+        self.selected_alarm_id = None
 
         self.dh, self.dm, self.ds = Drum(99), Drum(59), Drum(59)
         self.dm.set_value(30)
@@ -1671,6 +2550,9 @@ class Main(QWidget):
         self.phone_btn.clicked.connect(self.show_qr)
         self.gear_btn = IconButton("gear", 22)
         self.gear_btn.clicked.connect(self.show_settings)
+        self.screen_btn = IconButton("screen_off", 22)
+        self.screen_btn.setToolTip(t("screen_off_now"))
+        self.screen_btn.clicked.connect(self.toggle_screen)
         self.page_btn = IconButton("next", 18)
         self.page_btn.setToolTip("More / Back")
         self.page_btn.clicked.connect(self.toggle_page)
@@ -1683,6 +2565,7 @@ class Main(QWidget):
         top = QHBoxLayout()
         top.addWidget(self.phone_btn)
         top.addWidget(self.gear_btn)
+        top.addWidget(self.screen_btn)
         top.addWidget(self.page_btn)
         top.addStretch()
         top.addWidget(self.coffee_btn)
@@ -1702,44 +2585,137 @@ class Main(QWidget):
         bottom.addStretch()
         bottom.addWidget(self.mode_pill)
 
-        # Sayfa 1: orijinal zamanlayıcı. Sayfa 2: aynı ölçüde hızlı süreler.
+        # Page 1: main timer with compact quick presets. Page 2: independent alarm/reminder.
         self.page1 = QWidget()
         page1_layout = QVBoxLayout(self.page1)
-        page1_layout.setContentsMargins(0, 0, 0, 0)
-        page1_layout.setSpacing(6)
+        page1_layout.setContentsMargins(2, 2, 2, 2)
+        page1_layout.setSpacing(5)
         page1_layout.addLayout(row)
         page1_layout.addLayout(bottom)
 
-        self.page2 = QWidget()
-        self.page2.setFixedSize(242, 168)
-        page2_layout = QVBoxLayout(self.page2)
-        page2_layout.setContentsMargins(10, 8, 10, 8)
-        page2_layout.setSpacing(7)
-        page2_layout.addStretch()
         self.quick_title = QLabel()
         self.quick_title.setAlignment(Qt.AlignCenter)
-        self.quick_title.setStyleSheet("color:#818894;font-size:10px;font-weight:bold;letter-spacing:1px;")
-        page2_layout.addWidget(self.quick_title)
+        self.quick_title.setStyleSheet("color:#818894;font-size:9px;font-weight:bold;letter-spacing:1px;")
+        page1_layout.addWidget(self.quick_title)
         quick_grid = QGridLayout()
         quick_grid.setContentsMargins(0, 0, 0, 0)
-        quick_grid.setSpacing(8)
+        quick_grid.setHorizontalSpacing(7)
+        quick_grid.setVerticalSpacing(5)
         self.quick_buttons = []
         for i in range(4):
             q = QPushButton()
-            q.setFixedSize(100, 38)
+            q.setFixedSize(108, 29)
             q.setCursor(Qt.PointingHandCursor)
             q.setStyleSheet("QPushButton{background:#1d222a;color:#ffb43c;border:1px solid #343b46;"
-                            "border-radius:9px;font-size:12px;font-weight:bold;}"
+                            "border-radius:8px;font-size:11px;font-weight:bold;padding:2px 6px;}"
                             "QPushButton:hover{border-color:#ffb43c;background:#252b34;}"
                             "QPushButton:pressed{background:#ffb43c22;}")
             q.clicked.connect(lambda _=False, idx=i: self.quick_action(idx))
             self.quick_buttons.append(q)
             quick_grid.addWidget(q, i // 2, i % 2)
-        page2_layout.addLayout(quick_grid)
-        page2_layout.addStretch()
+        page1_layout.addLayout(quick_grid)
+
+        self.page2 = QWidget()
+        page2_layout = QVBoxLayout(self.page2)
+        # Keep the Alarm page inside the exact same fixed window as the main timer.
+        page2_layout.setContentsMargins(3, 1, 3, 1)
+        page2_layout.setSpacing(1)
+        self.alarm_heading = QLabel(t("page_alarm"))
+        self.alarm_heading.setAlignment(Qt.AlignCenter)
+        self.alarm_heading.setStyleSheet("color:#ffb43c;font-size:9px;font-weight:bold;letter-spacing:1px;")
+        page2_layout.addWidget(self.alarm_heading)
+
+        self.alarm_selected_label = QLabel(t("alarm_no_selection"))
+        self.alarm_selected_label.setAlignment(Qt.AlignCenter)
+        self.alarm_selected_label.setStyleSheet("color:#b6bec9;font-size:9px;font-weight:bold;")
+        page2_layout.addWidget(self.alarm_selected_label)
+
+        self.alarm_list = QListWidget()
+        self.alarm_list.setFixedHeight(72)
+        self.alarm_list.setStyleSheet(
+            "QListWidget{background:#101318;color:#d7dde6;border:1px solid #343b46;"
+            "border-radius:8px;font-size:10px;padding:2px;}"
+            "QListWidget::item{padding:3px 5px;border-radius:5px;}"
+            "QListWidget::item:selected{background:#ffb43c25;color:#ffce7e;}")
+        self.alarm_list.currentItemChanged.connect(self.on_alarm_list_selection_changed)
+        page2_layout.addWidget(self.alarm_list)
+
+        self.alarm_title_edit = QLineEdit()
+        self.alarm_title_edit.setMaxLength(80)
+        self.alarm_title_edit.setPlaceholderText(t("alarm_placeholder"))
+        self.alarm_title_edit.setClearButtonEnabled(True)
+        self.alarm_title_edit.setStyleSheet(
+            "QLineEdit{background:#1d222a;color:#e7eaf0;border:1px solid #343b46;"
+            "border-radius:8px;padding:5px 8px;font-size:10px;}"
+            "QLineEdit:focus{border-color:#ffb43c;}")
+        self.alarm_title_edit.setFixedHeight(24)
+        page2_layout.addWidget(self.alarm_title_edit)
+
+        # Reuse the same tactile rotary drums as the main shutdown timer.
+        self.alarm_dh, self.alarm_dm, self.alarm_ds = Drum(99), Drum(59), Drum(59)
+        self.alarm_dm.set_value(1)
+        alarm_duration_row = QHBoxLayout()
+        alarm_duration_row.setSpacing(4)
+        alarm_duration_row.addStretch(1)
+        for index, (drum, caption) in enumerate((
+            (self.alarm_dh, "HH"),
+            (self.alarm_dm, "MM"),
+            (self.alarm_ds, "SS"),
+        )):
+            if index:
+                alarm_duration_row.addWidget(colon(), 0, Qt.AlignVCenter)
+            cell = QVBoxLayout()
+            cell.setSpacing(1)
+            label = QLabel(caption)
+            label.setAlignment(Qt.AlignCenter)
+            label.setStyleSheet("color:#818894;font-size:8px;font-weight:bold;letter-spacing:1px;")
+            cell.addWidget(label)
+            cell.addWidget(drum, 0, Qt.AlignCenter)
+            alarm_duration_row.addLayout(cell)
+        alarm_duration_row.addStretch(1)
+        page2_layout.addLayout(alarm_duration_row)
+
+        alarm_controls_top = QHBoxLayout()
+        alarm_controls_top.setSpacing(5)
+        self.alarm_add_btn = QPushButton(t("alarm_add"))
+        self.alarm_start_btn = QPushButton(t("alarm_start"))
+        self.alarm_snooze_btn = QPushButton(t("alarm_snooze"))
+        self.alarm_stop_btn = QPushButton(t("alarm_stop"))
+        self.alarm_delete_btn = QPushButton(t("alarm_delete"))
+        for button in (self.alarm_add_btn, self.alarm_start_btn,
+                       self.alarm_snooze_btn, self.alarm_stop_btn, self.alarm_delete_btn):
+            button.setCursor(Qt.PointingHandCursor)
+            button.setMinimumHeight(22)
+            button.setStyleSheet(
+                "QPushButton{background:#1d222a;color:#ffb43c;border:1px solid #343b46;"
+                "border-radius:7px;padding:3px 6px;font-size:9px;font-weight:bold;}"
+                "QPushButton:hover{border-color:#ffb43c;background:#252b34;}"
+                "QPushButton:pressed{background:#ffb43c22;}"
+                "QPushButton:disabled{color:#555d68;border-color:#262b33;}")
+        alarm_controls_top.addWidget(self.alarm_add_btn, 1)
+        alarm_controls_top.addWidget(self.alarm_start_btn, 1)
+        page2_layout.addLayout(alarm_controls_top)
+
+        alarm_controls_bottom = QHBoxLayout()
+        alarm_controls_bottom.setSpacing(5)
+        alarm_controls_bottom.addWidget(self.alarm_snooze_btn, 1)
+        alarm_controls_bottom.addWidget(self.alarm_stop_btn, 1)
+        alarm_controls_bottom.addWidget(self.alarm_delete_btn, 1)
+        page2_layout.addLayout(alarm_controls_bottom)
+
+        self.alarm_add_btn.clicked.connect(self.add_alarm_from_form)
+        self.alarm_start_btn.clicked.connect(self.toggle_alarm)
+        self.alarm_snooze_btn.clicked.connect(self.snooze_alarm)
+        self.alarm_stop_btn.clicked.connect(self.stop_alarm)
+        self.alarm_delete_btn.clicked.connect(self.delete_selected_alarm)
+        self.alarm_snooze_btn.setVisible(False)
+        self.alarm_stop_btn.setVisible(False)
+        self.alarm_delete_btn.setEnabled(False)
 
         self.page_stack = QStackedWidget(self)
-        self.page_stack.setFixedSize(242, 168)
+        self.page_stack.setFixedSize(292, 316)
+        self.page1.setFixedSize(292, 316)
+        self.page2.setFixedSize(292, 316)
         self.page_stack.addWidget(self.page1)
         self.page_stack.addWidget(self.page2)
         self.page_stack.setCurrentIndex(0)
@@ -1755,12 +2731,22 @@ class Main(QWidget):
         self.timer = QTimer(self)
         self.timer.setInterval(250)
         self.timer.timeout.connect(self.tick)
+
+        self.alarm_timer = QTimer(self)
+        self.alarm_timer.setInterval(250)
+        self.alarm_timer.timeout.connect(self.alarm_tick)
+        self.alarm_ring_timer = QTimer(self)
+        self.alarm_ring_timer.setInterval(1600)
+        self.alarm_ring_timer.timeout.connect(self.play_alarm_beep)
+        self.alarm_sound = self.create_alarm_sound()
+
         self.wd = QTimer(self)               # uyku/hazırda bekletmeden dönüşü yakalar
         self.wd.setInterval(2000)
         self.wd.timeout.connect(self.watchdog)
         self.wd.start()
 
         self.setup_tray()
+        self.restore_alarm()
 
         pos = self.s.value("pos")
         if pos:
@@ -1776,6 +2762,7 @@ class Main(QWidget):
 
     def show_page(self, index):
         index = 1 if index else 0
+        # Both pages share one fixed-size frame; switching never resizes the window.
         self.page_stack.setCurrentIndex(index)
         self.page_btn.set_mode("prev" if index else "next")
 
@@ -1813,6 +2800,532 @@ class Main(QWidget):
         self.dur_saved = (self.dh.value, self.dm.value, self.ds.value)
         self.show_page(0)
 
+    def create_alarm_sound(self):
+        self.alarm_wav_path = None
+        try:
+            root = Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / APP
+            root.mkdir(parents=True, exist_ok=True)
+            path = root / "alarm.wav"
+            self.alarm_wav_path = path
+            if not path.exists():
+                rate = 22050
+                tones = [(880, 0.26), (0, 0.12), (660, 0.26), (0, 0.18),
+                         (880, 0.26), (0, 0.12), (660, 0.26), (0, 0.42)]
+                frames = bytearray()
+                for freq, duration in tones:
+                    count = int(rate * duration)
+                    for n in range(count):
+                        if freq:
+                            edge = min(1.0, n / 220, (count - n) / 220)
+                            sample = int(10500 * max(0.0, edge) * math.sin(2 * math.pi * freq * n / rate))
+                        else:
+                            sample = 0
+                        frames.extend(struct.pack("<h", sample))
+                with wave.open(str(path), "wb") as wav:
+                    wav.setnchannels(1)
+                    wav.setsampwidth(2)
+                    wav.setframerate(rate)
+                    wav.writeframes(frames)
+            if QSoundEffect is None:
+                return None
+            sound = QSoundEffect(self)
+            sound.setSource(QUrl.fromLocalFile(str(path)))
+            sound.setLoopCount(QSoundEffect.Infinite)
+            sound.setVolume(0.78)
+            return sound
+        except Exception as exc:
+            _power_debug(f"Alarm sound creation failed: {exc!r}")
+            return None
+
+    def play_alarm_beep(self):
+        if not any(a["state"] == "ringing" for a in self.alarms):
+            self.alarm_ring_timer.stop()
+            return
+        try:
+            import winsound
+            winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
+        except Exception:
+            QApplication.beep()
+
+    def start_alarm_sound(self):
+        # winsound is part of Python on Windows and provides a dependable looping WAV path.
+        try:
+            import winsound
+            if self.alarm_wav_path and self.alarm_wav_path.exists():
+                winsound.PlaySound(
+                    str(self.alarm_wav_path),
+                    winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_LOOP
+                )
+                self._alarm_sound_backend = "winsound"
+                return
+        except Exception as exc:
+            _power_debug(f"winsound alarm playback failed: {exc!r}")
+        if self.alarm_sound is not None:
+            try:
+                self.alarm_sound.play()
+                self._alarm_sound_backend = "qt"
+                return
+            except Exception as exc:
+                _power_debug(f"Qt alarm playback failed: {exc!r}")
+        self._alarm_sound_backend = "beep"
+        self.play_alarm_beep()
+        self.alarm_ring_timer.start()
+
+    def stop_alarm_sound(self):
+        self.alarm_ring_timer.stop()
+        if getattr(self, "_alarm_sound_backend", "") == "winsound":
+            try:
+                import winsound
+                winsound.PlaySound(None, 0)
+            except Exception:
+                pass
+        if self.alarm_sound is not None:
+            try:
+                self.alarm_sound.stop()
+            except Exception:
+                pass
+        self._alarm_sound_backend = ""
+
+    def _selected_alarm(self):
+        if not self.selected_alarm_id:
+            return None
+        return next((a for a in self.alarms if a["id"] == self.selected_alarm_id), None)
+
+    @staticmethod
+    def _alarm_remaining(alarm):
+        if alarm["state"] == "running":
+            return max(0, math.ceil(float(alarm.get("end_epoch", 0) or 0) - time.time()))
+        return max(0, int(alarm.get("remaining", 0) or 0))
+
+    def _sync_alarm_power_request(self):
+        needs_awake = any(a["state"] in ("running", "ringing") for a in self.alarms)
+        if needs_awake:
+            start_alarm_awake_request()
+        else:
+            release_alarm_awake_request()
+
+    def _sync_alarm_sound(self):
+        any_ringing = any(a["state"] == "ringing" for a in self.alarms)
+        if any_ringing:
+            if getattr(self, "_alarm_sound_backend", "") == "":
+                self.start_alarm_sound()
+        else:
+            self.stop_alarm_sound()
+
+    def _sync_shared_alarms(self):
+        SHARED.set_alarms(self.alarms, self.selected_alarm_id)
+
+    def save_alarm_state(self):
+        payload = []
+        for alarm in self.alarms:
+            payload.append({
+                "id": alarm["id"],
+                "title": alarm["title"],
+                "duration": int(alarm["duration"]),
+                "remaining": self._alarm_remaining(alarm),
+                "end_epoch": float(alarm.get("end_epoch", 0) or 0),
+                "state": alarm["state"]
+            })
+        self.s.setValue("alarms_json", json.dumps(payload, ensure_ascii=False))
+        self.s.setValue("selected_alarm_id", self.selected_alarm_id or "")
+
+        # Keep the original single-alarm keys in sync for backwards compatibility.
+        selected = self._selected_alarm()
+        if selected:
+            self.s.setValue("alarm_active", selected["state"] == "running")
+            self.s.setValue("alarm_paused", selected["state"] == "paused")
+            self.s.setValue("alarm_ringing", selected["state"] == "ringing")
+            self.s.setValue("alarm_end_epoch", selected.get("end_epoch", 0))
+            self.s.setValue("alarm_remaining", self._alarm_remaining(selected))
+            self.s.setValue("alarm_title", selected["title"])
+        else:
+            for key, value in (
+                ("alarm_active", False), ("alarm_paused", False), ("alarm_ringing", False),
+                ("alarm_end_epoch", 0), ("alarm_remaining", 0), ("alarm_title", "")
+            ):
+                self.s.setValue(key, value)
+        self.s.sync()
+        self._sync_shared_alarms()
+
+    def _alarm_state_label(self, state):
+        return {
+            "running": t("alarm_status_running"),
+            "paused": t("alarm_status_paused"),
+            "ringing": t("alarm_status_ringing"),
+            "ready": t("alarm_status_ready")
+        }.get(state, t("alarm_status_ready"))
+
+    def _refresh_alarm_list(self):
+        if not hasattr(self, "alarm_list"):
+            return
+        new_id = "__new_reminder__"
+        existing = {}
+        for index in range(self.alarm_list.count()):
+            item = self.alarm_list.item(index)
+            existing[str(item.data(Qt.UserRole) or "")] = item
+        wanted_ids = [new_id] + [a["id"] for a in self.alarms]
+        if list(existing) != wanted_ids:
+            self.alarm_list.blockSignals(True)
+            self.alarm_list.clear()
+            existing = {}
+            new_item = QListWidgetItem(t("alarm_new"))
+            new_item.setData(Qt.UserRole, new_id)
+            self.alarm_list.addItem(new_item)
+            existing[new_id] = new_item
+            for alarm in self.alarms:
+                item = QListWidgetItem()
+                item.setData(Qt.UserRole, alarm["id"])
+                self.alarm_list.addItem(item)
+                existing[alarm["id"]] = item
+            self.alarm_list.blockSignals(False)
+
+        self.alarm_list.blockSignals(True)
+        selected_item = existing.get(self.selected_alarm_id or new_id)
+        for alarm in self.alarms:
+            item = existing.get(alarm["id"])
+            if item is None:
+                continue
+            remaining = self._alarm_remaining(alarm)
+            clock = f"{remaining // 3600:02d}:{(remaining % 3600) // 60:02d}:{remaining % 60:02d}"
+            title = alarm["title"] or t("alarm_placeholder")
+            item.setText(
+                f"{title}  ·  {clock}  ·  {self._alarm_state_label(alarm['state'])}"
+            )
+        if selected_item and self.alarm_list.currentItem() is not selected_item:
+            self.alarm_list.setCurrentItem(selected_item)
+        self.alarm_list.blockSignals(False)
+
+    def select_alarm(self, alarm_id, load_form=True):
+        if alarm_id and not any(a["id"] == alarm_id for a in self.alarms):
+            return False
+        self.selected_alarm_id = alarm_id or None
+        alarm = self._selected_alarm()
+        if load_form and alarm:
+            self.alarm_title_edit.setText(alarm["title"])
+            remaining = self._alarm_remaining(alarm)
+            self.alarm_dh.set_value(min(99, remaining // 3600))
+            self.alarm_dm.set_value((remaining % 3600) // 60)
+            self.alarm_ds.set_value(remaining % 60)
+        elif load_form and not alarm:
+            self.alarm_title_edit.clear()
+            self.alarm_dh.set_value(0)
+            self.alarm_dm.set_value(1)
+            self.alarm_ds.set_value(0)
+        for drum in (self.alarm_dh, self.alarm_dm, self.alarm_ds):
+            drum.locked = alarm is not None
+        self.alarm_title_edit.setEnabled(alarm is None)
+        self._refresh_alarm_list()
+        self.update_alarm_ui()
+        self.s.setValue("selected_alarm_id", self.selected_alarm_id or "")
+        self._sync_shared_alarms()
+        return True
+
+    def on_alarm_list_selection_changed(self, current, _previous):
+        if not current:
+            return
+        alarm_id = str(current.data(Qt.UserRole) or "")
+        if alarm_id == "__new_reminder__":
+            if self.selected_alarm_id is not None:
+                self.select_alarm(None, load_form=True)
+        elif alarm_id and alarm_id != self.selected_alarm_id:
+            self.select_alarm(alarm_id, load_form=True)
+
+    def alarm_total_from_drums(self):
+        return (self.alarm_dh.value * 3600
+                + self.alarm_dm.value * 60
+                + self.alarm_ds.value)
+
+    def add_alarm_from_form(self):
+        total = self.alarm_total_from_drums()
+        if total < 1:
+            self.alarm_selected_label.setText(t("alarm_seconds"))
+            return False
+        title = self.alarm_title_edit.text().strip()[:80]
+        if not title:
+            title = t("alarm_name_default", number=len(self.alarms) + 1)
+        return self.start_alarm(total, title)
+
+    def restore_alarm(self):
+        self.alarms = []
+        raw = self.s.value("alarms_json", "")
+        if raw:
+            try:
+                stored = json.loads(str(raw))
+                if isinstance(stored, list):
+                    for row in stored[:50]:
+                        if not isinstance(row, dict):
+                            continue
+                        state = str(row.get("state", "ready"))
+                        if state not in ("ready", "running", "paused", "ringing"):
+                            state = "ready"
+                        duration = max(1, min(359999, int(row.get("duration", 60) or 60)))
+                        remaining = max(0, min(359999, int(row.get("remaining", duration) or 0)))
+                        end_epoch = float(row.get("end_epoch", 0) or 0)
+                        if state == "running" and end_epoch <= time.time():
+                            state = "ringing"
+                            remaining = 0
+                        self.alarms.append({
+                            "id": str(row.get("id") or secrets.token_hex(4))[:32],
+                            "title": str(row.get("title", ""))[:80],
+                            "duration": duration,
+                            "remaining": remaining if state != "running" else max(0, math.ceil(end_epoch - time.time())),
+                            "end_epoch": end_epoch if state == "running" else 0.0,
+                            "state": state
+                        })
+            except Exception as exc:
+                _power_debug(f"Alarm list restore failed: {exc!r}")
+                self.alarms = []
+
+        # One-time migration from the old single-alarm settings.
+        if not self.alarms and self.s.contains("alarm_active"):
+            try:
+                active = self.s.value("alarm_active", False, type=bool)
+                paused = self.s.value("alarm_paused", False, type=bool)
+                ringing = self.s.value("alarm_ringing", False, type=bool)
+                remaining = max(0, int(self.s.value("alarm_remaining", 60) or 0))
+                end_epoch = float(self.s.value("alarm_end_epoch", 0) or 0)
+                title = str(self.s.value("alarm_title", "") or "")[:80]
+                if active or paused or ringing or title:
+                    state = "ringing" if ringing else "paused" if paused else "running" if active else "ready"
+                    duration = max(1, remaining or 60)
+                    if state == "running" and end_epoch <= time.time():
+                        state, remaining = "ringing", 0
+                    self.alarms.append({
+                        "id": "legacy-alarm", "title": title or t("alarm_name_default", number=1),
+                        "duration": duration, "remaining": remaining,
+                        "end_epoch": end_epoch if state == "running" else 0.0, "state": state
+                    })
+            except Exception as exc:
+                _power_debug(f"Legacy alarm migration failed: {exc!r}")
+
+        saved_id = str(self.s.value("selected_alarm_id", "") or "")
+        self.selected_alarm_id = saved_id if any(a["id"] == saved_id for a in self.alarms) else (
+            self.alarms[0]["id"] if self.alarms else None
+        )
+        self.select_alarm(self.selected_alarm_id, load_form=True)
+        if any(a["state"] == "running" for a in self.alarms):
+            self.alarm_timer.start()
+        self._sync_alarm_power_request()
+        self._sync_alarm_sound()
+        self.update_alarm_ui()
+        self.save_alarm_state()
+
+    def update_alarm_ui(self):
+        if not hasattr(self, "alarm_dh"):
+            return
+        alarm = self._selected_alarm()
+        if not alarm:
+            self.alarm_selected_label.setText(t("alarm_new"))
+            self.alarm_start_btn.setText(t("alarm_start"))
+            self.alarm_start_btn.setEnabled(False)
+            self.alarm_add_btn.setEnabled(True)
+            self.alarm_title_edit.setEnabled(True)
+            for drum in (self.alarm_dh, self.alarm_dm, self.alarm_ds):
+                drum.locked = False
+            self.alarm_snooze_btn.setVisible(False)
+            self.alarm_stop_btn.setVisible(False)
+            self.alarm_delete_btn.setEnabled(False)
+            self._refresh_alarm_list()
+            self._sync_shared_alarms()
+            return
+
+        remaining = self._alarm_remaining(alarm)
+        # The rotary drums themselves are the live countdown display.
+        self.alarm_dh.set_value(min(99, remaining // 3600), animate=True)
+        self.alarm_dm.set_value((remaining % 3600) // 60, animate=True)
+        self.alarm_ds.set_value(remaining % 60, animate=True)
+        for drum in (self.alarm_dh, self.alarm_dm, self.alarm_ds):
+            drum.locked = True
+        self.alarm_title_edit.setEnabled(False)
+        self.alarm_add_btn.setEnabled(False)
+        self.alarm_selected_label.setText(alarm["title"] or t("alarm_placeholder"))
+        state = alarm["state"]
+        if state == "ringing":
+            self.alarm_start_btn.setText(t("alarm_dismiss"))
+        elif state == "running":
+            self.alarm_start_btn.setText(t("alarm_pause"))
+        elif state == "paused":
+            self.alarm_start_btn.setText(t("alarm_resume"))
+        else:
+            self.alarm_start_btn.setText(t("alarm_start"))
+        self.alarm_start_btn.setEnabled(True)
+        self.alarm_snooze_btn.setVisible(state == "ringing")
+        self.alarm_stop_btn.setVisible(state in ("running", "paused", "ringing"))
+        self.alarm_delete_btn.setEnabled(True)
+        self._refresh_alarm_list()
+        self._sync_shared_alarms()
+
+    def toggle_alarm(self):
+        alarm = self._selected_alarm()
+        if not alarm:
+            return
+        state = alarm["state"]
+        if state == "running":
+            self.pause_alarm()
+        elif state == "paused":
+            self.resume_alarm()
+        elif state == "ringing":
+            self.stop_alarm()
+        else:
+            self._start_selected_alarm()
+
+    def _start_selected_alarm(self):
+        alarm = self._selected_alarm()
+        if not alarm:
+            return
+        remaining = max(1, int(alarm.get("remaining", alarm["duration"]) or alarm["duration"]))
+        alarm["remaining"] = remaining
+        alarm["end_epoch"] = time.time() + remaining
+        alarm["state"] = "running"
+        self.alarm_timer.start()
+        self._sync_alarm_power_request()
+        self.save_alarm_state()
+        self.update_alarm_ui()
+
+    def start_alarm(self, total=None, title=None):
+        total = self.alarm_total_from_drums() if total is None else int(total)
+        if total < 1:
+            self.alarm_selected_label.setText(t("alarm_seconds"))
+            return False
+        label = (self.alarm_title_edit.text() if title is None else str(title))[:80].strip()
+        if not label:
+            label = t("alarm_name_default", number=len(self.alarms) + 1)
+        alarm = {
+            "id": secrets.token_hex(6),
+            "title": label,
+            "duration": total,
+            "remaining": total,
+            "end_epoch": time.time() + total,
+            "state": "running"
+        }
+        self.alarms.append(alarm)
+        self.selected_alarm_id = alarm["id"]
+        self.alarm_title_edit.setText(label)
+        self.alarm_timer.start()
+        self._sync_alarm_power_request()
+        self._refresh_alarm_list()
+        self.save_alarm_state()
+        self.update_alarm_ui()
+        return True
+
+    def pause_alarm(self):
+        alarm = self._selected_alarm()
+        if not alarm or alarm["state"] != "running":
+            return
+        alarm["remaining"] = self._alarm_remaining(alarm)
+        alarm["end_epoch"] = 0.0
+        if alarm["remaining"] <= 0:
+            self.trigger_alarm(alarm)
+            self.save_alarm_state()
+            self.update_alarm_ui()
+            return
+        alarm["state"] = "paused"
+        if not any(a["state"] == "running" for a in self.alarms):
+            self.alarm_timer.stop()
+        self._sync_alarm_power_request()
+        self.save_alarm_state()
+        self.update_alarm_ui()
+
+    def resume_alarm(self):
+        alarm = self._selected_alarm()
+        if not alarm or alarm["state"] != "paused":
+            return
+        remaining = max(1, int(alarm.get("remaining", 0) or 0))
+        alarm["end_epoch"] = time.time() + remaining
+        alarm["state"] = "running"
+        self.alarm_timer.start()
+        self._sync_alarm_power_request()
+        self.save_alarm_state()
+        self.update_alarm_ui()
+
+    def stop_alarm(self):
+        alarm = self._selected_alarm()
+        if not alarm:
+            return
+        alarm["state"] = "ready"
+        alarm["remaining"] = alarm["duration"]
+        alarm["end_epoch"] = 0.0
+        if not any(a["state"] == "running" for a in self.alarms):
+            self.alarm_timer.stop()
+        self._sync_alarm_power_request()
+        self._sync_alarm_sound()
+        self.save_alarm_state()
+        self.update_alarm_ui()
+
+    def snooze_alarm(self):
+        alarm = self._selected_alarm()
+        if not alarm or alarm["state"] != "ringing":
+            return
+        alarm["remaining"] = 5 * 60
+        alarm["end_epoch"] = time.time() + alarm["remaining"]
+        alarm["state"] = "running"
+        self.alarm_timer.start()
+        self._sync_alarm_power_request()
+        self._sync_alarm_sound()
+        self.save_alarm_state()
+        self.update_alarm_ui()
+
+    def delete_selected_alarm(self):
+        alarm = self._selected_alarm()
+        if not alarm:
+            return
+        self.alarms = [a for a in self.alarms if a["id"] != alarm["id"]]
+        self.selected_alarm_id = self.alarms[-1]["id"] if self.alarms else None
+        if not any(a["state"] == "running" for a in self.alarms):
+            self.alarm_timer.stop()
+        self._sync_alarm_power_request()
+        self._sync_alarm_sound()
+        self.select_alarm(self.selected_alarm_id, load_form=True)
+        self.save_alarm_state()
+        self.update_alarm_ui()
+
+    def remote_alarm_select(self, alarm_id):
+        self.select_alarm(alarm_id, load_form=True)
+
+    def trigger_alarm(self, alarm):
+        alarm["state"] = "ringing"
+        alarm["remaining"] = 0
+        alarm["end_epoch"] = 0.0
+        self._sync_alarm_power_request()
+        self._sync_alarm_sound()
+        title = alarm["title"] or t("page_alarm")
+        self.tray.showMessage(APP, f"{title} — {t('alarm_ringing')}",
+                              QSystemTrayIcon.Critical, 10000)
+        # Select the reminder that just expired so its zeroed rotary drums are shown,
+        # even when another reminder was selected previously.
+        self.select_alarm(alarm["id"], load_form=True)
+        self.bring_front()
+        self.show_page(1)
+
+    def alarm_tick(self):
+        changed = False
+        now = time.time()
+        for alarm in self.alarms:
+            if alarm["state"] != "running":
+                continue
+            remaining = max(0, math.ceil(float(alarm["end_epoch"]) - now))
+            alarm["remaining"] = remaining
+            if remaining <= 0:
+                self.trigger_alarm(alarm)
+                changed = True
+        if not any(a["state"] == "running" for a in self.alarms):
+            self.alarm_timer.stop()
+        if changed:
+            self.save_alarm_state()
+        else:
+            self._sync_shared_alarms()
+        self.update_alarm_ui()
+
+    def stop_all_alarms(self):
+        self.alarm_timer.stop()
+        self.stop_alarm_sound()
+        for alarm in self.alarms:
+            alarm["state"] = "ready"
+            alarm["remaining"] = alarm["duration"]
+            alarm["end_epoch"] = 0.0
+        self._sync_alarm_power_request()
+        self.save_alarm_state()
+        self.update_alarm_ui()
 
     def set_action(self, a):
         if a in ACTIONS:
@@ -1921,11 +3434,34 @@ class Main(QWidget):
         if COFFEE_URL.startswith("https://"):
             QDesktopServices.openUrl(QUrl(COFFEE_URL))
 
+    def set_screen_button_state(self, is_off):
+        self.screen_is_off = bool(is_off)
+        self.screen_btn.set_mode("screen_on" if self.screen_is_off else "screen_off")
+        self.screen_btn.setToolTip(t("wake_screen") if self.screen_is_off else t("screen_off_now"))
+
+    def toggle_screen(self):
+        if self.screen_is_off:
+            self.wake_screen()
+        else:
+            self.screen_off_now()
+
     def wake_screen(self):
-        monitor_on()
+        count = monitor_on()
+        self.set_screen_button_state(False)
+        if count <= 0:
+            self.tray.showMessage(APP, t("screen_wake_failed"),
+                                  QSystemTrayIcon.Warning, 5000)
 
     def screen_off_now(self):
-        monitor_off()
+        count = monitor_off()
+        if count <= 0:
+            self.set_screen_button_state(False)
+            self.tray.showMessage(APP, t("screen_off_failed"),
+                                  QSystemTrayIcon.Warning, 5000)
+        else:
+            self.set_screen_button_state(True)
+            self.tray.showMessage(APP, t("screen_off_sent", count=count),
+                                  QSystemTrayIcon.Information, 3000)
 
     def mouse_move(self, dx, dy):
         if not IS_WIN or (not dx and not dy):
@@ -2067,6 +3603,10 @@ class Main(QWidget):
         self.ds.set_value(total % 60)
         self.begin(total)
 
+    def remote_alarm_start(self, total, title):
+        self.show_page(1)
+        self.start_alarm(total, title)
+
     # ---- mantık
     def compute_total(self):
         h, m, s = self.dh.value, self.dm.value, self.ds.value
@@ -2126,6 +3666,9 @@ class Main(QWidget):
         run_cmd(["shutdown", "/a"])
         self.timer.stop()
         self.end_fade(True)
+        if self.screen_done:
+            monitor_on()
+            self.set_screen_button_state(False)
         self.finish_ui()
 
     def extend(self, secs):
@@ -2180,7 +3723,17 @@ class Main(QWidget):
         now = time.time()
         gap = now - self._last_wd
         self._last_wd = now
+        # Physical or phone mouse/keyboard input should release Screen Off's
+        # temporary keep-awake request and restore normal Windows power policy.
+        if _SCREEN_OFF_HOLD_ACTIVE and _SCREEN_OFF_LAST_INPUT is not None:
+            current_input = _last_input_tick()
+            if current_input is not None and current_input != _SCREEN_OFF_LAST_INPUT:
+                monitor_on()
+                self.set_screen_button_state(False)
         if gap > 15:                         # uyku / hazırda beklemeden döndük
+            if self.screen_is_off:
+                monitor_on()
+                self.set_screen_button_state(False)
             if self.running and not self.fired:
                 self.tick()
             elif self.fade_orig is not None:
@@ -2209,13 +3762,21 @@ class Main(QWidget):
         so = self.screen_min * 60
         if so > 0 and rem <= so and not self.screen_done and self.run_action != "lock":
             self.screen_done = True
-            monitor_off()
+            if monitor_off() > 0:
+                self.set_screen_button_state(True)
+            else:
+                self.set_screen_button_state(False)
+                self.tray.showMessage(APP, t("screen_off_failed"),
+                                      QSystemTrayIcon.Warning, 5000)
         if rem <= 0 and not self.fired:
             self.fire()
 
     def fire(self):
         self.fired = True
         self.timer.stop()
+        # The scheduled power action must run normally; the keep-awake request
+        # only exists to protect the screen-off interval before the action.
+        release_system_awake_request()
         a = self.run_action
         if a in ("shutdown", "restart"):
             return                           # işi Windows'un zamanlayıcısı yapıyor
@@ -2233,6 +3794,9 @@ class Main(QWidget):
         QTimer.singleShot(1500, lambda: self.finish_ui() if rid == self.run_id and self.fired else None)
 
     def quit_app(self):
+        monitor_on()
+        self.set_screen_button_state(False)
+        self.stop_all_alarms()
         if self.running:
             run_cmd(["shutdown", "/a"])
         for button in tuple(self._mouse_button_times):
@@ -2306,12 +3870,14 @@ def headless_restore():
 
 
 def main():
-    global TICK, LANG, ICON_PNG
+    global TICK, LANG, ICON_PNG, ICON_512_PNG
     if "--restore-volume" in sys.argv:
         headless_restore()
         return
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
+    app.aboutToQuit.connect(release_system_awake_request)
+    app.aboutToQuit.connect(release_alarm_awake_request)
     hidden = "--hidden" in sys.argv
 
     sock = QLocalSocket()
@@ -2336,6 +3902,7 @@ def main():
 
     TICK = Tick()
     ICON_PNG = png_bytes(make_logo_image(192))
+    ICON_512_PNG = png_bytes(make_logo_image(512))
     w = Main()
     server.newConnection.connect(lambda: (server.nextPendingConnection(), w.bring_front()))
 
@@ -2355,6 +3922,11 @@ def main():
         bridge.mouse_scroll.connect(w.mouse_scroll)
         bridge.keyboard_text.connect(w.keyboard_text)
         bridge.keyboard_key.connect(w.keyboard_key)
+        bridge.alarm_start_req.connect(w.remote_alarm_start)
+        bridge.alarm_select_req.connect(w.remote_alarm_select)
+        bridge.alarm_toggle_req.connect(w.toggle_alarm)
+        bridge.alarm_stop_req.connect(w.stop_alarm)
+        bridge.alarm_snooze_req.connect(w.snooze_alarm)
         bridge.update_found.connect(w.on_update)
     except Exception:
         pass

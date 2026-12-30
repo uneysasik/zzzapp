@@ -6,6 +6,7 @@ on:
       - main
       - feature/v1.2-compact-touchpad
       - feature/v1.3-phone-keyboard
+      - feature/v1.4-alarm-reminders-pwa
   pull_request:
     branches:
       - main
@@ -20,18 +21,50 @@ jobs:
           python-version: "3.12"
       - name: Compile Python source
         run: python -m py_compile zzzapp.pyw
-      - name: Check embedded phone-page JavaScript
+      - name: Check embedded phone-page JavaScript and service worker
         run: |
           python - <<'PY'
+          import json
           import re
           from pathlib import Path
           source = Path("zzzapp.pyw").read_text(encoding="utf-8")
           page = re.search(r'PAGE = r"""(.*?)"""', source, re.S)
           if not page:
               raise SystemExit("PAGE template not found")
-          script = re.search(r'<script>(.*?)</script>', page.group(1), re.S)
-          if not script:
-              raise SystemExit("Phone-page script not found")
-          Path("phone-page.js").write_text(script.group(1), encoding="utf-8")
+          scripts = re.findall(r'<script>(.*?)</script>', page.group(1), re.S)
+          if len(scripts) < 2:
+              raise SystemExit("Phone-page bootstrap and application scripts not found")
+          worker = re.search(r'SERVICE_WORKER_JS = r"""(.*?)"""', source, re.S)
+          if not worker:
+              raise SystemExit("PWA service worker template not found")
+
+          # Mirror render_page(): JSON-escape every translated placeholder in
+          # every inline script, not only the first script tag.
+          def js_value(key):
+              if key == "pwa_https_note":
+                  value = "Android PWA kurulumu için HTTPS gerekir. iPhone: Safari'de Paylaş → Ana Ekrana Ekle."
+              else:
+                  value = "TEST " + key
+              return json.dumps(value, ensure_ascii=False)
+
+          def render_script(match):
+              js = match.group(2)
+              js = re.sub(r"""(['"])\{\{(\w+)\}\}\1""",
+                          lambda m: js_value(m.group(2)), js)
+              js = re.sub(r"\{\{(\w+)\}\}",
+                          lambda m: js_value(m.group(1)), js)
+              return match.group(1) + js + match.group(3)
+
+          rendered_page = re.sub(r"(<script>)([\s\S]*?)(</script>)",
+                                 render_script, page.group(1))
+          rendered_scripts = re.findall(r'<script>(.*?)</script>', rendered_page, re.S)
+          if not rendered_scripts:
+              raise SystemExit("No rendered phone-page scripts found")
+          for index, js in enumerate(rendered_scripts):
+              if re.search(r"\{\{\w+\}\}", js):
+                  raise SystemExit(f"Unrendered placeholder remains in script {index}")
+              Path(f"phone-page-{index}.js").write_text(js, encoding="utf-8")
+          Path("service-worker.js").write_text(worker.group(1), encoding="utf-8")
           PY
-          node --check phone-page.js
+          for script in phone-page-*.js; do node --check "$script"; done
+          node --check service-worker.js

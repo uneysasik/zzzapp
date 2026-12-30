@@ -7,12 +7,22 @@ Zzzapp is a lightweight Windows utility for scheduling power actions with a simp
 - Countdown and clock-time scheduling.
 - Windows actions: shut down, sleep, hibernate, restart, lock, and sign out.
 - Optional gradual volume reduction before the scheduled action.
-- Optional screen-off timer.
-- Compact second page with one-tap timer presets and +5 / +15 / +30 minute extensions.
-- Phone control through a QR code: manage the timer, wake or turn off the screen, use the phone as a touchpad, and type into the active Windows window with the phone keyboard. The touchpad supports pointer movement, tap-to-click, double-tap-to-open, hold-and-drag, left/right click, and a slim integrated scroll strip. The keyboard supports Unicode text, Turkish characters, navigation keys, Enter, Tab, Backspace, Delete, and modifier shortcuts.
+- Optional screen-off timer plus a compact red/green monitor toggle in the desktop toolbar; the icon switches to green only after a compatible monitor accepts the safe DDC/CI power-off command.
+- Compact one-tap 15 / 30 / 45 / 60 minute presets on the main timer page, with +5 / +15 / +30 minute extensions while it is running.
+- Multiple independent alarm / reminder countdowns, each with its own title and state. The HH / MM / SS rotary drums show the selected reminder’s live remaining time. Use the “New reminder” row to configure another timer while others continue running; pause/resume, snooze for 5 minutes, reset, or delete reminders.
+- Phone control through a QR code: set both the main shutdown timer and alarms with rotary HH / MM / SS drums that provide a short audible tick (after the first touch unlocks mobile audio), create and select multiple reminders, wake or turn off compatible external monitors through DDC/CI, use the phone as a touchpad, and type into the active Windows window with the phone keyboard. The touchpad supports pointer movement, tap-to-click, double-tap-to-open, hold-and-drag, left/right click, and a slim integrated scroll strip. The keyboard supports Unicode text, Turkish characters, navigation keys, Enter, Tab, Backspace, Delete, and modifier shortcuts.
 - System-tray controls and optional launch with Windows.
+- Responsive phone interface with Timer, Alarm, Touchpad, and Keyboard views; viewport and safe-area adaptation; PWA manifest, 192/512 icons, and a service worker shell.
 - Interface languages: Turkish, English, Dutch, and French.
 - Optional update check through the public `latest.json` manifest.
+
+## v1.4.0 preview
+
+This branch is an unpublished development candidate. It adds a multi-reminder manager with simultaneous independent countdowns shown directly on the selected reminder’s rotary drums, a selectable phone alarm list, moves quick presets to the main desktop page, and introduces a responsive PWA shell.
+
+**PWA transport note:** the built-in phone server currently uses HTTP on the local network. Service workers and Android's full PWA install flow require a secure HTTPS origin (except localhost). On iPhone, Safari can add the page to the Home Screen, but the service worker still requires HTTPS. The local HTTP control endpoint remains intended only for a trusted private network; this preview does not expose it to the public internet.
+
+**Screen-off note:** the candidate uses DDC/CI VCP 0xD6 for physical monitor power control and checks the monitor's advertised supported values before sending a power-off command. A monitor that does not advertise a safe DPMS-off value will not be force-powered-off by the app.
 
 ## Download
 
@@ -62,9 +72,10 @@ Zzzapp, Windows bilgisayarınızı geri sayım veya belirli bir saate göre kapa
 - Geri sayım ve saat bazlı zamanlama.
 - Bilgisayarı kapatma, uyku, hazırda bekletme, yeniden başlatma, kilitleme ve oturumu kapatma.
 - Zamanlanan işlemden önce isteğe bağlı kademeli ses kısma.
-- İsteğe bağlı ekran kapatma zamanlayıcısı.
-- Aynı boyutta ikinci sayfada hızlı süre seçimi ve çalışan zamanlayıcıya +5 / +15 / +30 dakika ekleme.
-- QR koduyla telefondan kontrol: zamanlayıcıyı yönetme, ekranı uyandırma/kapatma, touchpad ile fareyi kullanma ve telefon klavyesiyle etkin Windows penceresine yazı yazma.
+- İsteğe bağlı ekran kapatma zamanlayıcısı ve üst araç çubuğunda kırmızı ekranı kapat / yeşil ekranı aç simgesi. Simge yalnızca uyumlu monitör güvenli DDC/CI kapatma komutunu kabul ettiğinde yeşile döner.
+- Ana sayfada küçük hızlı süre düğmeleri ve çalışan zamanlayıcıya +5 / +15 / +30 dakika ekleme.
+- Birden fazla bağımsız alarm / hatırlatıcı oluşturma; her birini listeden seçip büyük geri sayım ekranında izleme. Birden fazla sayaç aynı anda çalışabilir. Duraklatma, devam ettirme, 5 dakika erteleme, sıfırlama ve silme desteği.
+- QR koduyla telefondan kontrol: hem bilgisayar kapatma zamanlayıcısını hem de alarmları kısa sesli tık geri bildirimi veren döndürülebilir HH / MM / SS tamburlarıyla ayarlama (ses ilk dokunuştan sonra etkinleşir), birden fazla hatırlatıcı oluşturup seçme, uyumlu monitörleri DDC/CI ile uyandırma/kapatma, touchpad ve telefon klavyesi.
 - Touchpad üzerinde işaretçi hareketi, dokunarak sol tık, çift dokunarak uygulama açma, basılı tutup sürükleyerek seçim/taşıma, sol/sağ tık ve sağ kenara entegre ince kaydırma şeridi.
 - Telefon klavyesiyle Unicode metin ve Türkçe karakter girişi; Enter, Tab, Backspace, Delete, yön/navigasyon tuşları ve Ctrl/Alt/Shift/Win kısayolları.
 - Sistem tepsisi kontrolleri ve isteğe bağlı Windows başlangıcı.
@@ -89,3 +100,11 @@ Windows, Python 3.10+ ve Inno Setup 6 gereklidir. `build_windows.bat` dosyasın�
 ## Sürüm
 
 Güncel genel indirme sürümü: 1.3 — UNYS Software Hub üzerinden yayımlanmıştır.
+
+### 1.4.0 önizleme
+
+Bu dal henüz yayımlanmamış bir geliştirme sürümüdür. Bağımsız Alarm / Hatırlatıcı geri sayımını, ana ekrana taşınan küçük hızlı süre düğmelerini, telefondan alarm kontrolünü ve farklı telefon ekranlarına uyumlu PWA kabuğunu içerir.
+
+**PWA bağlantı notu:** yerleşik telefon sunucusu şu anda yerel ağda HTTP kullanır. Service Worker ve Android'in tam PWA kurulum akışı için güvenli HTTPS adresi gerekir (localhost istisnası hariç). iPhone'da Safari ile sayfa Ana Ekrana eklenebilir; ancak Service Worker yine HTTPS gerektirir. Yerel HTTP kontrolü yalnızca güvenilir özel ağda kullanılmalıdır; bu önizleme internet üzerinde herkese açık erişim sunmaz.
+
+**Ekran kapatma notu:** bu aday sürüm fiziksel monitör kontrolü için DDC/CI VCP 0xD6 kullanır ve kapatma komutunu göndermeden önce monitörün desteklediği değerleri kontrol eder. Güvenli DPMS kapatma değerini bildirmeyen monitör zorla kapatılmayacaktır.
