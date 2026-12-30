@@ -38,6 +38,18 @@ jobs:
               raise SystemExit("PWA service worker template not found")
           Path("phone-page.js").write_text(script.group(1), encoding="utf-8")
           Path("service-worker.js").write_text(worker.group(1), encoding="utf-8")
+
+          # Exercise the actual page-rendering substitution with the Turkish
+          # apostrophe-bearing PWA note. This catches JS syntax errors hidden
+          # by checking only the unrendered template.
+          safe_note = json.dumps("Android PWA kurulumu için HTTPS gerekir. iPhone: Safari'de Paylaş → Ana Ekrana Ekle.", ensure_ascii=False)
+          rendered = page.group(1).replace("{{pwa_https_note_js}}", safe_note)
+          rendered = re.sub(r"\{\{(\w+)\}\}", "TEST", rendered)
+          rendered_script = re.search(r'<script>(.*?)</script>', rendered, re.S)
+          if not rendered_script:
+              raise SystemExit("Rendered phone-page script not found")
+          Path("phone-page-rendered-tr.js").write_text(rendered_script.group(1), encoding="utf-8")
           PY
           node --check phone-page.js
+          node --check phone-page-rendered-tr.js
           node --check service-worker.js
