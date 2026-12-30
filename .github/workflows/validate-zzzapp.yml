@@ -31,15 +31,15 @@ jobs:
           page = re.search(r'PAGE = r"""(.*?)"""', source, re.S)
           if not page:
               raise SystemExit("PAGE template not found")
-          script = re.search(r'<script>(.*?)</script>', page.group(1), re.S)
-          if not script:
-              raise SystemExit("Phone-page script not found")
+          scripts = re.findall(r'<script>(.*?)</script>', page.group(1), re.S)
+          if len(scripts) < 2:
+              raise SystemExit("Phone-page bootstrap and application scripts not found")
           worker = re.search(r'SERVICE_WORKER_JS = r"""(.*?)"""', source, re.S)
           if not worker:
               raise SystemExit("PWA service worker template not found")
-          # Render every script placeholder as a JSON string literal, exactly
-          # as render_page() does. Include apostrophes/quotes in the Turkish
-          # value to guard against regressions in localized JavaScript.
+          # Render every application-script placeholder as a JSON string
+          # literal, exactly as render_page() does. Include apostrophes/quotes
+          # in Turkish copy to guard against localization regressions.
           def js_value(key):
               if key == "pwa_https_note":
                   value = "Android PWA kurulumu için HTTPS gerekir. iPhone: Safari'de Paylaş → Ana Ekrana Ekle."
@@ -47,14 +47,18 @@ jobs:
                   value = "TEST " + key
               return json.dumps(value, ensure_ascii=False)
 
-          js = script.group(1)
+          bootstrap = scripts[0]
+          js = scripts[-1]
           js = re.sub(r"""(['"])\{\{(\w+)\}\}\1""",
                       lambda m: js_value(m.group(2)), js)
           js = re.sub(r"\{\{(\w+)\}\}",
                       lambda m: js_value(m.group(1)), js)
           if re.search(r"\{\{\w+\}\}", js):
               raise SystemExit("Unrendered placeholder remains in phone-page script")
+          Path("phone-page-bootstrap.js").write_text(bootstrap, encoding="utf-8")
           Path("phone-page-rendered.js").write_text(js, encoding="utf-8")
+          Path("service-worker.js").write_text(worker.group(1), encoding="utf-8")
           PY
+          node --check phone-page-bootstrap.js
           node --check phone-page-rendered.js
           node --check service-worker.js
