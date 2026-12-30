@@ -1314,6 +1314,22 @@ body{height:100vh;height:100dvh;min-height:100svh;min-height:100dvh;justify-cont
   </div>
  </div>
  <div id="status"></div>
+<div id="bootError" class="hidden" role="alert" aria-live="assertive"></div>
+<script>
+(function(){
+  function showError(message){
+    const box=document.getElementById('bootError');
+    if(!box)return;
+    box.classList.remove('hidden');
+    box.textContent='Zzzapp mobile script error: '+String(message||'Unknown JavaScript error');
+  }
+  window.addEventListener('error',event=>showError(event.message||'Script failed to load'));
+  window.addEventListener('unhandledrejection',event=>{
+    const reason=event.reason;
+    showError(reason&&reason.message?reason.message:String(reason));
+  });
+})();
+</script>
 <script>
 const $=s=>document.querySelector(s), ITEM=44;
 const pad=n=>String(n).padStart(2,'0');
@@ -1634,6 +1650,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
   pwaNotice={{pwa_https_note}};
 }
 setInterval(render,250);setInterval(poll,2000);poll();
+document.documentElement.dataset.zzzappMobileReady='true';
 </script></body></html>"""
 
 
