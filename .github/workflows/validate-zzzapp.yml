@@ -6,6 +6,7 @@ on:
       - main
       - feature/v1.2-compact-touchpad
       - feature/v1.3-phone-keyboard
+      - feature/v1.4-alarm-reminders-pwa
   pull_request:
     branches:
       - main
@@ -20,7 +21,7 @@ jobs:
           python-version: "3.12"
       - name: Compile Python source
         run: python -m py_compile zzzapp.pyw
-      - name: Check embedded phone-page JavaScript
+      - name: Check embedded phone-page JavaScript and service worker
         run: |
           python - <<'PY'
           import re
@@ -32,6 +33,11 @@ jobs:
           script = re.search(r'<script>(.*?)</script>', page.group(1), re.S)
           if not script:
               raise SystemExit("Phone-page script not found")
+          worker = re.search(r'SERVICE_WORKER_JS = r"""(.*?)"""', source, re.S)
+          if not worker:
+              raise SystemExit("PWA service worker template not found")
           Path("phone-page.js").write_text(script.group(1), encoding="utf-8")
+          Path("service-worker.js").write_text(worker.group(1), encoding="utf-8")
           PY
           node --check phone-page.js
+          node --check service-worker.js
