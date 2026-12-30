@@ -1044,7 +1044,6 @@ MANIFEST = json.dumps({
     "scope": "./",
     "display": "standalone",
     "display_override": ["standalone", "minimal-ui"],
-    "orientation": "portrait",
     "background_color": "#0b0d10",
     "theme_color": "#0b0d10",
     "icons": [
@@ -1397,7 +1396,7 @@ function render(){
     phoneAlarm.active?'{{alarm_pause_phone}}':phoneAlarm.paused?'{{alarm_resume_phone}}':'{{alarm_start_phone}}';
   $('#phoneAlarmSnooze').classList.toggle('hidden',!phoneAlarm.ringing);
   $('#phoneAlarmStop').classList.toggle('hidden',!phoneAlarm.active&&!phoneAlarm.paused&&!phoneAlarm.ringing);
-  ['alarmHours','alarmMinutes','alarmSeconds','phoneAlarmTitle'].forEach(id=>{$('#'+id).disabled=phoneAlarm.active||phoneAlarm.ringing});
+  ['alarmHours','alarmMinutes','alarmSeconds','phoneAlarmTitle'].forEach(id=>{$('#'+id).disabled=phoneAlarm.active||phoneAlarm.paused||phoneAlarm.ringing});
   if(pwaNotice)msg=pwaNotice;
   const rem=Math.max(0,Math.ceil((endLocal-Date.now())/1000));
   if(running){
@@ -2705,7 +2704,11 @@ class Main(QWidget):
             self.alarm_start_btn.setText(t("alarm_start"))
             self.alarm_snooze_btn.setVisible(False)
         self.alarm_status_label.setText(label)
-        self.alarm_title_edit.setEnabled(not self.alarm_active and not self.alarm_ringing)
+        locked = self.alarm_active or self.alarm_paused or self.alarm_ringing
+        for drum in (self.alarm_hours, self.alarm_minutes, self.alarm_seconds):
+            drum.locked = locked
+            drum.setCursor(Qt.ArrowCursor if locked else Qt.SizeVerCursor)
+        self.alarm_title_edit.setEnabled(not locked)
 
     def restore_alarm(self):
         self.alarm_title = str(self.s.value("alarm_title", "") or "")[:80]
