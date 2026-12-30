@@ -3240,9 +3240,11 @@ class Main(QWidget):
         title = alarm["title"] or t("page_alarm")
         self.tray.showMessage(APP, f"{title} — {t('alarm_ringing')}",
                               QSystemTrayIcon.Critical, 10000)
-        if alarm["id"] == self.selected_alarm_id:
-            self.bring_front()
-            self.show_page(1)
+        # Bring the reminder that just expired into the large countdown view,
+        # even when another reminder was selected previously.
+        self.select_alarm(alarm["id"], load_form=True)
+        self.bring_front()
+        self.show_page(1)
 
     def alarm_tick(self):
         changed = False
