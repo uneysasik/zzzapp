@@ -67,3 +67,4 @@ jobs:
           Path("service-worker.js").write_text(worker.group(1), encoding="utf-8")
           PY
           for script in phone-page-*.js; do node --check "$script"; done
+          node --check service-worker.js
