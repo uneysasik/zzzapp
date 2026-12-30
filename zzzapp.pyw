@@ -287,6 +287,23 @@ STR["nl"].update({"alarm_paused_phone": "Gepauzeerd"})
 STR["fr"].update({"alarm_paused_phone": "En pause"})
 
 STR["en"].update({
+    "install_ios": "Safari: Share → Add to Home Screen.",
+    "pwa_https_note": "Android PWA installation and offline cache require HTTPS. iPhone: use Safari Share → Add to Home Screen. Local controls still work in the browser."
+})
+STR["tr"].update({
+    "install_ios": "Safari: Paylaş → Ana Ekrana Ekle.",
+    "pwa_https_note": "Android PWA kurulumu ve çevrimdışı önbellek için HTTPS gerekir. iPhone: Safari'de Paylaş → Ana Ekrana Ekle. Yerel kontrol tarayıcıda çalışmaya devam eder."
+})
+STR["nl"].update({
+    "install_ios": "Safari: Deel → Zet op beginscherm.",
+    "pwa_https_note": "Android PWA-installatie en offline cache vereisen HTTPS. iPhone: Safari → Deel → Zet op beginscherm. Lokale bediening blijft in de browser werken."
+})
+STR["fr"].update({
+    "install_ios": "Safari : Partager → Sur l’écran d’accueil.",
+    "pwa_https_note": "L’installation PWA Android et le cache hors ligne nécessitent HTTPS. iPhone : Safari → Partager → Sur l’écran d’accueil. Le contrôle local reste disponible dans le navigateur."
+})
+
+STR["en"].update({
     "screen_off_failed": "No DDC/CI monitor accepted the power-off command.",
     "screen_wake_failed": "No DDC/CI monitor accepted the wake command.",
     "screen_off_sent": "Screen-off command sent to {count} monitor(s)."
@@ -1005,6 +1022,7 @@ class Shared:
                 "alarm": {
                     "active": self.alarm_active, "paused": self.alarm_paused,
                     "ringing": self.alarm_ringing, "remaining": alarm_rem,
+                    "end_epoch": self.alarm_end_epoch,
                     "title": self.alarm_title
                 }
             }
@@ -1350,7 +1368,9 @@ const fmt=s=>pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60
 async function poll(){
   try{const r=await fetch('state',{cache:'no-store'});const s=await r.json();
     online=true;running=s.running;curAct=s.action;endLocal=Date.now()+s.remaining*1000;
-    phoneAlarm=s.alarm||phoneAlarm;alarmEndLocal=Date.now()+(phoneAlarm.remaining||0)*1000}
+    phoneAlarm=s.alarm||phoneAlarm;
+    alarmEndLocal=phoneAlarm.active&&phoneAlarm.end_epoch
+      ? phoneAlarm.end_epoch*1000 : Date.now()+(phoneAlarm.remaining||0)*1000}
   catch(e){online=false}
   render();
 }
@@ -1589,7 +1609,7 @@ const installHint=$('#installHint');
 const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
 const isStandalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(isIOS&&!isStandalone){
-  installHint.textContent='{{install_available}}';
+  installHint.textContent='{{install_ios}}';
   installHint.classList.remove('hidden');
 }
 window.addEventListener('beforeinstallprompt',event=>{
@@ -1605,7 +1625,7 @@ window.addEventListener('appinstalled',()=>{installPrompt=null;installHint.textC
 if('serviceWorker' in navigator && window.isSecureContext){
   navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
 }else if(location.protocol==='http:'&&!['localhost','127.0.0.1'].includes(location.hostname)){
-  pwaNotice='Android PWA install and offline cache need HTTPS; local control still works in the browser.';
+  pwaNotice='{{pwa_https_note}}';
 }
 setInterval(render,250);setInterval(poll,2000);poll();
 </script></body></html>"""
