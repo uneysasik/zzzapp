@@ -9,7 +9,7 @@ Zzzapp is a lightweight Windows utility for scheduling power actions with a simp
 - Optional gradual volume reduction before the scheduled action.
 - Optional screen-off timer.
 - Compact one-tap 15 / 30 / 45 / 60 minute presets on the main timer page, with +5 / +15 / +30 minute extensions while it is running.
-- Multiple independent alarm / reminder countdowns, each with its own title and state. Select any reminder in the list to show its live countdown in the large display. Run several timers simultaneously, pause/resume, snooze for 5 minutes, reset, or delete a selected reminder.
+- Multiple independent alarm / reminder countdowns, each with its own title and state. The HH / MM / SS rotary drums show the selected reminder’s live remaining time. Use the “New reminder” row to configure another timer while others continue running; pause/resume, snooze for 5 minutes, reset, or delete reminders.
 - Phone control through a QR code: manage the main timer, create and select multiple reminders, wake or turn off compatible external monitors through DDC/CI, use the phone as a touchpad, and type into the active Windows window with the phone keyboard. The touchpad supports pointer movement, tap-to-click, double-tap-to-open, hold-and-drag, left/right click, and a slim integrated scroll strip. The keyboard supports Unicode text, Turkish characters, navigation keys, Enter, Tab, Backspace, Delete, and modifier shortcuts.
 - System-tray controls and optional launch with Windows.
 - Responsive phone interface with Timer, Alarm, Touchpad, and Keyboard views; viewport and safe-area adaptation; PWA manifest, 192/512 icons, and a service worker shell.
@@ -18,7 +18,7 @@ Zzzapp is a lightweight Windows utility for scheduling power actions with a simp
 
 ## v1.4.0 preview
 
-This branch is an unpublished development candidate. It adds a multi-reminder manager with simultaneous independent countdowns, a large live display for the selected reminder, a selectable phone alarm list, moves quick presets to the main desktop page, and introduces a responsive PWA shell.
+This branch is an unpublished development candidate. It adds a multi-reminder manager with simultaneous independent countdowns shown directly on the selected reminder’s rotary drums, a selectable phone alarm list, moves quick presets to the main desktop page, and introduces a responsive PWA shell.
 
 **PWA transport note:** the built-in phone server currently uses HTTP on the local network. Service workers and Android's full PWA install flow require a secure HTTPS origin (except localhost). On iPhone, Safari can add the page to the Home Screen, but the service worker still requires HTTPS. The local HTTP control endpoint remains intended only for a trusted private network; this preview does not expose it to the public internet.
 
