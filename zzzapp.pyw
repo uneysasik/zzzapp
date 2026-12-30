@@ -2236,6 +2236,18 @@ class IconButton(QWidget):
                 p.drawLine(QPointF(cx + math.cos(a) * (r1 + 1.5), cy + math.sin(a) * (r1 + 1.5)),
                            QPointF(cx + math.cos(a) * r2, cy + math.sin(a) * r2))
             return
+        if self.mode in ("screen_off", "screen_on"):
+            col = QColor("#3ddc84" if self.mode == "screen_on" else "#ff5c5c")
+            col.setAlpha(255 if self.hover else 190)
+            p.setPen(QPen(col, 1.7, Qt.SolidLine, Qt.RoundCap))
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(QRectF(cx - 7, cy - 6, 14, 10), 2, 2)
+            p.drawLine(QPointF(cx, cy + 4), QPointF(cx, cy + 6))
+            p.drawLine(QPointF(cx - 4, cy + 7), QPointF(cx + 4, cy + 7))
+            p.setPen(Qt.NoPen)
+            p.setBrush(col)
+            p.drawEllipse(QPointF(cx + 4, cy - 2), 1.3, 1.3)
+            return
         if self.mode in ("next", "prev"):
             p.setPen(QPen(small, 2, Qt.SolidLine, Qt.RoundCap, Qt.MiterJoin))
             direction = 1 if self.mode == "next" else -1
@@ -2473,6 +2485,7 @@ class Main(QWidget):
         self.fired = False
         self.warned = False
         self.screen_done = False
+        self.screen_is_off = False
         self.end_epoch = 0.0
         self.run_action = self.action
         self.fade_orig = None
@@ -2510,6 +2523,9 @@ class Main(QWidget):
         self.phone_btn.clicked.connect(self.show_qr)
         self.gear_btn = IconButton("gear", 22)
         self.gear_btn.clicked.connect(self.show_settings)
+        self.screen_btn = IconButton("screen_off", 22)
+        self.screen_btn.setToolTip(t("screen_off_now"))
+        self.screen_btn.clicked.connect(self.toggle_screen)
         self.page_btn = IconButton("next", 18)
         self.page_btn.setToolTip("More / Back")
         self.page_btn.clicked.connect(self.toggle_page)
@@ -2522,6 +2538,7 @@ class Main(QWidget):
         top = QHBoxLayout()
         top.addWidget(self.phone_btn)
         top.addWidget(self.gear_btn)
+        top.addWidget(self.screen_btn)
         top.addWidget(self.page_btn)
         top.addStretch()
         top.addWidget(self.coffee_btn)
@@ -3390,8 +3407,20 @@ class Main(QWidget):
         if COFFEE_URL.startswith("https://"):
             QDesktopServices.openUrl(QUrl(COFFEE_URL))
 
+    def set_screen_button_state(self, is_off):
+        self.screen_is_off = bool(is_off)
+        self.screen_btn.set_mode("screen_on" if self.screen_is_off else "screen_off")
+        self.screen_btn.setToolTip(t("wake_screen") if self.screen_is_off else t("screen_off_now"))
+
+    def toggle_screen(self):
+        if self.screen_is_off:
+            self.wake_screen()
+        else:
+            self.screen_off_now()
+
     def wake_screen(self):
         count = monitor_on()
+        self.set_screen_button_state(False)
         if count <= 0:
             self.tray.showMessage(APP, t("screen_wake_failed"),
                                   QSystemTrayIcon.Warning, 5000)
@@ -3399,9 +3428,11 @@ class Main(QWidget):
     def screen_off_now(self):
         count = monitor_off()
         if count <= 0:
+            self.set_screen_button_state(False)
             self.tray.showMessage(APP, t("screen_off_failed"),
                                   QSystemTrayIcon.Warning, 5000)
         else:
+            self.set_screen_button_state(True)
             self.tray.showMessage(APP, t("screen_off_sent", count=count),
                                   QSystemTrayIcon.Information, 3000)
 
@@ -3610,6 +3641,7 @@ class Main(QWidget):
         self.end_fade(True)
         if self.screen_done:
             monitor_on()
+            self.set_screen_button_state(False)
         self.finish_ui()
 
     def extend(self, secs):
@@ -3670,7 +3702,11 @@ class Main(QWidget):
             current_input = _last_input_tick()
             if current_input is not None and current_input != _SCREEN_OFF_LAST_INPUT:
                 monitor_on()
+                self.set_screen_button_state(False)
         if gap > 15:                         # uyku / hazırda beklemeden döndük
+            if self.screen_is_off:
+                monitor_on()
+                self.set_screen_button_state(False)
             if self.running and not self.fired:
                 self.tick()
             elif self.fade_orig is not None:
@@ -3699,7 +3735,12 @@ class Main(QWidget):
         so = self.screen_min * 60
         if so > 0 and rem <= so and not self.screen_done and self.run_action != "lock":
             self.screen_done = True
-            monitor_off()
+            if monitor_off() > 0:
+                self.set_screen_button_state(True)
+            else:
+                self.set_screen_button_state(False)
+                self.tray.showMessage(APP, t("screen_off_failed"),
+                                      QSystemTrayIcon.Warning, 5000)
         if rem <= 0 and not self.fired:
             self.fire()
 
@@ -3727,6 +3768,7 @@ class Main(QWidget):
 
     def quit_app(self):
         monitor_on()
+        self.set_screen_button_state(False)
         self.stop_all_alarms()
         if self.running:
             run_cmd(["shutdown", "/a"])
