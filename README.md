@@ -7,22 +7,26 @@ Zzzapp is a lightweight Windows utility for scheduling power actions with a simp
 - Countdown and clock-time scheduling.
 - Windows actions: shut down, sleep, hibernate, restart, lock, and sign out.
 - Optional gradual volume reduction before the scheduled action.
-- Optional screen-off timer plus a compact red/green monitor toggle in the desktop toolbar; the icon switches to green only after a compatible monitor accepts the safe DDC/CI power-off command.
+- Optional screen-off timer plus a compact red/green monitor toggle in the desktop toolbar. Zzzapp tries standard wakeable DDC/CI DPMS modes (0x02 / 0x03 / 0x04), including a safe fallback when a monitor advertises only the non-standard hard-off value; it never sends 0x05. The phone page reports whether the DDC/CI command was accepted.
 - Compact one-tap 15 / 30 / 45 / 60 minute presets on the main timer page, with +5 / +15 / +30 minute extensions while it is running.
 - Multiple independent alarm / reminder countdowns, each with its own title and state. The HH / MM / SS rotary drums show the selected reminder’s live remaining time. Use the “New reminder” row to configure another timer while others continue running; pause/resume, snooze for 5 minutes, reset, or delete reminders.
-- Phone control through a QR code: set both the main shutdown timer and alarms with rotary HH / MM / SS drums that provide a short audible tick (after the first touch unlocks mobile audio), create and select multiple reminders, wake or turn off compatible external monitors through DDC/CI, use the phone as a touchpad, and type into the active Windows window with the phone keyboard. The touchpad supports pointer movement, tap-to-click, double-tap-to-open, hold-and-drag, left/right click, and a slim integrated scroll strip. The keyboard supports Unicode text, Turkish characters, navigation keys, Enter, Tab, Backspace, Delete, and modifier shortcuts.
+- Phone control through a QR code: set both the main shutdown timer and alarms with rotary HH / MM / SS drums that provide a short audible tick (after the first touch unlocks mobile audio), create and select multiple reminders, send DDC/CI screen standby and wake commands with a visible result message, use the phone as a touchpad, and type into the active Windows window with the phone keyboard. The touchpad supports pointer movement, tap-to-click, double-tap-to-open, hold-and-drag, left/right click, and a slim integrated scroll strip. The keyboard supports Unicode text, Turkish characters, navigation keys, Enter, Tab, Backspace, Delete, and modifier shortcuts.
 - System-tray controls and optional launch with Windows.
 - Responsive phone interface with Timer, Alarm, Touchpad, and Keyboard views; viewport and safe-area adaptation; PWA manifest, 192/512 icons, and a service worker shell.
 - Interface languages: Turkish, English, Dutch, and French.
 - Optional update check through the public `latest.json` manifest.
 
-## v1.4.0 preview
+## v1.4.0 release
 
-This branch is an unpublished development candidate. It adds a multi-reminder manager with simultaneous independent countdowns shown directly on the selected reminder’s rotary drums, a selectable phone alarm list, moves quick presets to the main desktop page, and introduces a responsive PWA shell.
+The published v1.4.0 release adds multiple independent reminders, phone-based alarm controls, matching rotary timer/alarm drums with audible ticks, quick presets on the main desktop page, and a responsive phone interface.
 
-**PWA transport note:** the built-in phone server currently uses HTTP on the local network. Service workers and Android's full PWA install flow require a secure HTTPS origin (except localhost). On iPhone, Safari can add the page to the Home Screen, but the service worker still requires HTTPS. The local HTTP control endpoint remains intended only for a trusted private network; this preview does not expose it to the public internet.
+**PWA transport note:** the built-in phone server currently uses HTTP on the local network. Service workers and Android's full PWA install flow require a secure HTTPS origin (except localhost). On iPhone, Safari can add the page to the Home Screen, but the service worker still requires HTTPS. Phone control is intended only for a trusted private network.
 
-**Screen-off note:** the candidate uses DDC/CI VCP 0xD6 for physical monitor power control and checks the monitor's advertised supported values before sending a power-off command. A monitor that does not advertise a safe DPMS-off value will not be force-powered-off by the app.
+**Screen-off note:** DDC/CI power control depends on the monitor and connection. Zzzapp tries standard DPMS modes 0x02 (Standby), 0x03 (Suspend), and 0x04 (Off), preferring advertised modes. It never sends 0x05, the non-standard hard power-button equivalent. A monitor or adapter may still reject DPMS commands; the app reports command acceptance, which does not guarantee every display physically turns off.
+
+## v1.4.1 maintenance update
+
+The screen-off hotfix broadens the safe DPMS probing strategy for monitors with incomplete capability strings and adds a result message to the phone interface. The fix is under testing and is not published yet.
 
 ## Download
 
@@ -101,10 +105,14 @@ Windows, Python 3.10+ ve Inno Setup 6 gereklidir. `build_windows.bat` dosyasın�
 
 Güncel genel indirme sürümü: 1.3 — UNYS Software Hub üzerinden yayımlanmıştır.
 
-### 1.4.0 önizleme
+### 1.4.0 yayımlanmış sürüm
 
-Bu dal henüz yayımlanmamış bir geliştirme sürümüdür. Bağımsız Alarm / Hatırlatıcı geri sayımını, ana ekrana taşınan küçük hızlı süre düğmelerini, telefondan alarm kontrolünü ve farklı telefon ekranlarına uyumlu PWA kabuğunu içerir.
+Yayımlanan 1.4.0 sürümü; birden fazla bağımsız hatırlatıcıyı, telefondan alarm kontrolünü, sesli tıklama geri bildirimli ortak döner zamanlayıcı/alarm tamburlarını, ana masaüstü sayfasındaki hızlı süre düğmelerini ve farklı telefon ekranlarına uyumlu arayüzü içerir.
 
-**PWA bağlantı notu:** yerleşik telefon sunucusu şu anda yerel ağda HTTP kullanır. Service Worker ve Android'in tam PWA kurulum akışı için güvenli HTTPS adresi gerekir (localhost istisnası hariç). iPhone'da Safari ile sayfa Ana Ekrana eklenebilir; ancak Service Worker yine HTTPS gerektirir. Yerel HTTP kontrolü yalnızca güvenilir özel ağda kullanılmalıdır; bu önizleme internet üzerinde herkese açık erişim sunmaz.
+**PWA bağlantı notu:** yerleşik telefon sunucusu şu anda yerel ağda HTTP kullanır. Service Worker ve Android'in tam PWA kurulum akışı için güvenli HTTPS adresi gerekir (localhost istisnası hariç). iPhone'da Safari ile sayfa Ana Ekrana eklenebilir; ancak Service Worker yine HTTPS gerektirir. Telefon kontrolü yalnızca güvenilir özel ağda kullanılmalıdır.
 
-**Ekran kapatma notu:** bu aday sürüm fiziksel monitör kontrolü için DDC/CI VCP 0xD6 kullanır ve kapatma komutunu göndermeden önce monitörün desteklediği değerleri kontrol eder. Güvenli DPMS kapatma değerini bildirmeyen monitör zorla kapatılmayacaktır.
+**Ekran kapatma notu:** DDC/CI güç kontrolü monitöre ve bağlantı türüne bağlıdır. Zzzapp, standart DPMS 0x02 (Standby), 0x03 (Suspend) ve 0x04 (Off) modlarını dener; monitörün bildirdiği güvenli modlara öncelik verir. Donanım güç düğmesine eşdeğer standart dışı 0x05 komutu hiçbir zaman gönderilmez. Monitör veya adaptör DPMS komutlarını reddedebilir; uygulamanın bildirdiği kabul, ekranın fiziksel olarak kapandığını her cihazda garanti etmez.
+
+### 1.4.1 bakım güncellemesi
+
+Ekran kapatma düzeltmesi, eksik yetenek dizeleri bildiren monitörlerde güvenli DPMS modlarını denemeyi genişletir ve telefon arayüzüne işlem sonucunu gösteren mesaj ekler. Düzeltme test aşamasındadır; henüz yayımlanmamıştır.
