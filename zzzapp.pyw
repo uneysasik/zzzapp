@@ -1169,7 +1169,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 .tab.on{background:#ffb43c22;color:var(--amber)}
 .drums{display:flex;align-items:center;gap:4px}
 .colon{font-size:34px;font-weight:bold;width:14px;text-align:center}
-.drum{position:relative;width:86px;height:220px;border-radius:16px;overflow:hidden;background:#171b21;border:1px solid var(--line)}
+.drum{position:relative;width:86px;height:220px;border-radius:16px;overflow:hidden;background:#171b21;border:1px solid var(--line);touch-action:pan-y}
 .list{height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;padding:88px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .list::-webkit-scrollbar{display:none}
 .it{height:44px;line-height:44px;text-align:center;font-size:36px;font-weight:bold;scroll-snap-align:center;opacity:0}
@@ -1252,10 +1252,15 @@ body{height:100vh;height:100dvh;min-height:100svh;min-height:100dvh;justify-cont
 .install-hint{width:min(100%,560px);flex-shrink:0;text-align:center;color:#c49a54;font-size:10px;line-height:1.35;padding:0 6px}
 .install-hint.hidden{display:none!important}
 .alarm-view{width:100%;max-width:480px;justify-content:flex-start}
-.alarm-card{display:flex;flex-direction:column;align-items:center;gap:clamp(12px,2.4vh,20px);width:100%;padding:12px;
+.alarm-card{display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.8vh,14px);width:100%;padding:12px;
  border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#191e25,#101318)}
 .alarm-heading{font-size:12px;letter-spacing:1px;font-weight:bold;color:#ffb43c}
-.alarm-clock{font-size:clamp(38px,12vw,64px);font-weight:bold;letter-spacing:1px}
+.alarm-drums{gap:5px}
+.alarm-drums .drum{width:clamp(64px,21vw,78px);height:136px;flex:0 1 78px}
+.alarm-drums .list{padding:46px 0}
+.alarm-drums .win{top:46px}
+.alarm-drums .colon{font-size:28px;width:10px}
+.alarm-drums.locked .drum{opacity:.78;pointer-events:none}
 .alarm-title{width:100%;min-height:48px;border:1px solid #343b46;border-radius:12px;background:#0e1218;color:#f2d5a0;
  padding:10px 12px;font:15px Consolas,monospace;user-select:text;-webkit-user-select:text}
 .alarm-select{width:100%;min-height:42px;border:1px solid #343b46;border-radius:12px;
@@ -1279,6 +1284,9 @@ body{height:100vh;height:100dvh;min-height:100svh;min-height:100dvh;justify-cont
  .view{padding-top:4px;gap:9px}
  .drum{height:180px}
  .win{top:68px}
+ .alarm-drums .drum{height:128px}
+ .alarm-drums .list{padding:42px 0}
+ .alarm-drums .win{top:42px}
  .padwrap{height:40dvh;min-height:180px}
  .touch-note{font-size:10px}
 }
@@ -1358,16 +1366,13 @@ body{height:100vh;height:100dvh;min-height:100svh;min-height:100dvh;justify-cont
    <select id="phoneAlarmList" class="alarm-select" aria-label="{{alarm_page_title}}">
     <option value="">{{alarm_new}}</option>
    </select>
-   <div class="alarm-clock" id="phoneAlarmClock">00:01:00</div>
+   <div class="drums alarm-drums" id="alarmDrums">
+    <div class="drum" id="adh"><div class="win"></div><div class="shade"></div></div><div class="colon">:</div>
+    <div class="drum" id="adm"><div class="win"></div><div class="shade"></div></div><div class="colon">:</div>
+    <div class="drum" id="ads"><div class="win"></div><div class="shade"></div></div>
+   </div>
    <input id="phoneAlarmTitle" class="alarm-title" type="text" maxlength="80"
     placeholder="{{alarm_placeholder}}" autocomplete="off">
-   <div class="alarm-pickers">
-    <label><span>HH</span><input id="alarmHours" type="number" inputmode="numeric" min="0" max="99" value="0"></label>
-    <b>:</b>
-    <label><span>MM</span><input id="alarmMinutes" type="number" inputmode="numeric" min="0" max="59" value="1"></label>
-    <b>:</b>
-    <label><span>SS</span><input id="alarmSeconds" type="number" inputmode="numeric" min="0" max="59" value="0"></label>
-   </div>
    <div id="phoneAlarmStatus" class="alarm-status">{{alarm_idle_phone}}</div>
    <div class="alarm-actions">
     <button class="btn alarm-primary" id="phoneAlarmToggle">{{alarm_start_phone}}</button>
@@ -1398,13 +1403,31 @@ body{height:100vh;height:100dvh;min-height:100svh;min-height:100dvh;justify-cont
 const $=s=>document.querySelector(s), ITEM=44;
 const pad=n=>String(n).padStart(2,'0');
 const A={shutdown:'{{act_shutdown}}',sleep:'{{act_sleep}}',hibernate:'{{act_hibernate}}',restart:'{{act_restart}}',lock:'{{act_lock}}',logoff:'{{act_logoff}}'};
+let tickAudio=null;
+function unlockTickAudio(){
+ const AudioCtor=window.AudioContext||window.webkitAudioContext;
+ if(!AudioCtor)return;
+ try{if(!tickAudio)tickAudio=new AudioCtor();if(tickAudio.state==='suspended')tickAudio.resume().catch(()=>{})}catch(e){}
+}
+function playTick(){
+ if(!tickAudio||tickAudio.state!=='running')return;
+ try{
+  const now=tickAudio.currentTime,osc=tickAudio.createOscillator(),gain=tickAudio.createGain();
+  osc.type='sine';osc.frequency.setValueAtTime(1180,now);
+  gain.gain.setValueAtTime(0.0001,now);gain.gain.exponentialRampToValueAtTime(0.055,now+0.002);
+  gain.gain.exponentialRampToValueAtTime(0.0001,now+0.022);
+  osc.connect(gain);gain.connect(tickAudio.destination);osc.start(now);osc.stop(now+0.024);
+ }catch(e){}
+}
+document.addEventListener('pointerdown',unlockTickAudio,{capture:true,passive:true});
+document.addEventListener('keydown',unlockTickAudio,{capture:true});
 function mkDrum(el,max){
   const list=document.createElement('div');list.className='list';
   const items=[];el.maxv=max;
   for(let i=0;i<=max;i++){const d=document.createElement('div');d.className='it';d.textContent=pad(i);list.appendChild(d);items.push(d)}
   el.prepend(list);
   let last=-1;
-  function paint(){
+  function paint(userDriven=false){
     const st=list.scrollTop/ITEM,c=Math.round(st);
     for(let i=Math.max(0,Math.floor(st)-3);i<=Math.min(el.maxv,Math.ceil(st)+3);i++){
       const a=(i-st)*0.6,sc=Math.cos(a),it=items[i];
@@ -1412,15 +1435,21 @@ function mkDrum(el,max){
       it.style.opacity=Math.pow(Math.max(0,sc),1.5);
       it.style.transform='scaleY('+sc+') scaleX('+(0.88+0.12*sc)+')';
     }
-    if(c!==last){if(last>=0&&navigator.vibrate)navigator.vibrate(4);last=c}
+    if(c!==last){
+      if(last>=0&&userDriven){playTick();if(navigator.vibrate)navigator.vibrate(4)}
+      last=c;
+    }
   }
-  list.addEventListener('scroll',paint,{passive:true});
+  list.addEventListener('scroll',e=>paint(e.isTrusted),{passive:true});
   el.get=()=>Math.max(0,Math.min(el.maxv,Math.round(list.scrollTop/ITEM)));
-  el.set=v=>{list.scrollTop=v*ITEM;paint()};
+  el.set=v=>{const next=Math.max(0,Math.min(el.maxv,Math.round(v)));if(el.get()===next)return;list.scrollTop=next*ITEM;paint(false)};
   el.setMax=m=>{el.maxv=m;items.forEach((it,i)=>it.style.display=i>m?'none':'');if(el.get()>m)el.set(m);else paint()};
   return el;
 }
 const dh=mkDrum($('#dh'),99),dm=mkDrum($('#dm'),59),ds=mkDrum($('#ds'),59);
+const adh=mkDrum($('#adh'),99),adm=mkDrum($('#adm'),59),ads=mkDrum($('#ads'),59);
+function setAlarmDrums(total){const sec=Math.max(0,Math.floor(total||0));adh.set(Math.floor(sec/3600));adm.set(Math.floor(sec%3600/60));ads.set(sec%60)}
+function alarmDrumSeconds(){return adh.get()*3600+adm.get()*60+ads.get()}
 const store=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}, load=(k,d)=>{try{return localStorage.getItem(k)||d}catch(e){return d}};
 function setDur(sec){dh.set(Math.floor(sec/3600));dm.set(Math.floor(sec%3600/60));ds.set(sec%60)}
 let mode='dur',action=load('act','shutdown'),durSaved=parseInt(load('dur','1800'))||1800;
@@ -1496,7 +1525,8 @@ function render(){
   $('#alarm').classList.toggle('hidden',activeView!=='alarm');
   let msg='';
   const alarmRemaining=phoneAlarm.active?Math.max(0,Math.ceil((alarmEndLocal-Date.now())/1000)):(phoneAlarm.remaining||0);
-  $('#phoneAlarmClock').textContent=fmt(alarmRemaining);
+  if(phoneAlarm.id){setAlarmDrums(alarmRemaining);$('#alarmDrums').classList.add('locked')}
+  else $('#alarmDrums').classList.remove('locked');
   const alarmLabel=phoneAlarm.ringing?'{{alarm_ringing}}':
     phoneAlarm.active?'{{alarm_run_phone}}':phoneAlarm.paused?'{{alarm_paused_phone}}':'{{alarm_idle_phone}}';
   $('#phoneAlarmStatus').textContent=(phoneAlarm.title?phoneAlarm.title+' · ':'')+alarmLabel;
@@ -1504,7 +1534,7 @@ function render(){
     phoneAlarm.active?'{{alarm_pause_phone}}':phoneAlarm.paused?'{{alarm_resume_phone}}':'{{alarm_start_phone}}';
   $('#phoneAlarmSnooze').classList.toggle('hidden',!phoneAlarm.ringing);
   $('#phoneAlarmStop').classList.toggle('hidden',!phoneAlarm.active&&!phoneAlarm.paused&&!phoneAlarm.ringing);
-  ['alarmHours','alarmMinutes','alarmSeconds','phoneAlarmTitle'].forEach(id=>{$('#'+id).disabled=phoneAlarm.active||phoneAlarm.paused||phoneAlarm.ringing});
+  $('#phoneAlarmTitle').disabled=!!phoneAlarm.id;
   if(pwaNotice)msg=pwaNotice;
   const rem=Math.max(0,Math.ceil((endLocal-Date.now())/1000));
   if(running){
@@ -1703,10 +1733,7 @@ $('#cancel').onclick=()=>send('cancel');
 $('#phoneAlarmToggle').onclick=()=>{
   if(phoneAlarm.ringing){send('alarm/stop');return}
   if(phoneAlarm.id){send('alarm/toggle');return}
-  const h=Math.max(0,Math.min(99,parseInt($('#alarmHours').value||'0',10)));
-  const m=Math.max(0,Math.min(59,parseInt($('#alarmMinutes').value||'0',10)));
-  const s=Math.max(0,Math.min(59,parseInt($('#alarmSeconds').value||'0',10)));
-  const seconds=h*3600+m*60+s;
+  const seconds=alarmDrumSeconds();
   if(seconds>0)send('alarm/start',{seconds,title:$('#phoneAlarmTitle').value});
   else $('#phoneAlarmStatus').textContent='{{alarm_seconds}}';
 };
