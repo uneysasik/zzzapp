@@ -1258,6 +1258,8 @@ body{height:100vh;height:100dvh;min-height:100svh;min-height:100dvh;justify-cont
 .alarm-clock{font-size:clamp(38px,12vw,64px);font-weight:bold;letter-spacing:1px}
 .alarm-title{width:100%;min-height:48px;border:1px solid #343b46;border-radius:12px;background:#0e1218;color:#f2d5a0;
  padding:10px 12px;font:15px Consolas,monospace;user-select:text;-webkit-user-select:text}
+.alarm-select{width:100%;min-height:42px;border:1px solid #343b46;border-radius:12px;
+ background:#0e1218;color:#ffb43c;padding:8px 10px;font:14px Consolas,monospace}
 .alarm-pickers{display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
 .alarm-pickers label{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0;text-align:center;color:#9b7a44;font-size:10px}
 .alarm-pickers input{width:100%;min-width:0;min-height:58px;text-align:center;border:1px solid #343b46;border-radius:12px;
@@ -1353,6 +1355,9 @@ body{height:100vh;height:100dvh;min-height:100svh;min-height:100dvh;justify-cont
  <div id="alarm" class="view alarm-view hidden">
   <div class="alarm-card">
    <div class="alarm-heading">{{alarm_page_title}}</div>
+   <select id="phoneAlarmList" class="alarm-select" aria-label="{{alarm_page_title}}">
+    <option value="">{{alarm_new}}</option>
+   </select>
    <div class="alarm-clock" id="phoneAlarmClock">00:01:00</div>
    <input id="phoneAlarmTitle" class="alarm-title" type="text" maxlength="80"
     placeholder="{{alarm_placeholder}}" autocomplete="off">
@@ -1443,18 +1448,43 @@ document.querySelectorAll('#acts .chip').forEach(b=>b.onclick=()=>{action=b.data
 $('#tdur').onclick=()=>setMode('dur');$('#tclk').onclick=()=>setMode('clk');
 
 let running=false,endLocal=0,online=true,curAct='shutdown',activeView='timer';
-let phoneAlarm={active:false,paused:false,ringing:false,remaining:0,title:''},alarmEndLocal=0,pwaNotice='';
+let phoneAlarm={active:false,paused:false,ringing:false,remaining:0,title:''},phoneAlarms=[],selectedAlarmId='',alarmEndLocal=0,pwaNotice='';
 const fmt=s=>pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60);
 async function poll(){
   try{const r=await fetch('state',{cache:'no-store'});const s=await r.json();
     online=true;running=s.running;curAct=s.action;endLocal=Date.now()+s.remaining*1000;
     phoneAlarm=s.alarm||phoneAlarm;
+    phoneAlarms=Array.isArray(s.alarms)?s.alarms:[];
+    selectedAlarmId=s.selected_alarm_id||'';
     alarmEndLocal=phoneAlarm.active&&phoneAlarm.end_epoch
       ? phoneAlarm.end_epoch*1000 : Date.now()+(phoneAlarm.remaining||0)*1000}
   catch(e){online=false}
   render();
 }
+function refreshPhoneAlarmList(){
+  const select=$('#phoneAlarmList');
+  if(!select)return;
+  const desired=[{id:'',title:'{{alarm_new}}',state:'ready',remaining:0},...phoneAlarms];
+  const signature=desired.map(a=>[a.id,a.title,a.state,a.remaining].join('|')).join('\\n');
+  if(select.dataset.signature!==signature){
+    select.replaceChildren();
+    desired.forEach(a=>{
+      const option=document.createElement('option');
+      option.value=a.id;
+      const state=a.state==='running'?'{{alarm_status_running}}':
+        a.state==='paused'?'{{alarm_status_paused}}':
+        a.state==='ringing'?'{{alarm_status_ringing}}':'{{alarm_status_ready}}';
+      option.textContent=a.id
+        ? (a.title||'{{alarm_placeholder}}')+' · '+fmt(a.remaining)+' · '+state
+        : a.title;
+      select.appendChild(option);
+    });
+    select.dataset.signature=signature;
+  }
+  select.value=selectedAlarmId;
+}
 function render(){
+  refreshPhoneAlarmList();
   const timerView=activeView==='timer';
   $('#setup').classList.toggle('hidden',!timerView||running);
   $('#run').classList.toggle('hidden',!timerView||!running);
@@ -1679,6 +1709,7 @@ $('#phoneAlarmToggle').onclick=()=>{
 };
 $('#phoneAlarmSnooze').onclick=()=>send('alarm/snooze');
 $('#phoneAlarmStop').onclick=()=>send('alarm/stop');
+$('#phoneAlarmList').onchange=()=>send('alarm/select',{id:$('#phoneAlarmList').value});
 function flash(b){b.style.background='#ffb43c33';setTimeout(()=>b.style.background='',450)}
 document.querySelectorAll('.wake').forEach(b=>b.onclick=()=>{send('wake');flash(b)});
 document.querySelectorAll('.soff').forEach(b=>b.onclick=()=>{send('screenoff');flash(b)});
