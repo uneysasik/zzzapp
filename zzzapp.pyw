@@ -440,6 +440,7 @@ def fw_fix(port):
 ES_CONTINUOUS = 0x80000000
 ES_SYSTEM_REQUIRED = 0x00000001
 ES_DISPLAY_REQUIRED = 0x00000002
+_POWER_REQUEST_DISPLAY_REQUIRED = 0
 _POWER_REQUEST_SYSTEM_REQUIRED = 1
 _POWER_REQUEST_CONTEXT_SIMPLE_STRING = 0x00000001
 _POWER_REQUEST_HANDLE = None
@@ -475,7 +476,7 @@ def _power_debug(message):
         root = Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / APP
         root.mkdir(parents=True, exist_ok=True)
         with (root / "power-debug.log").open("a", encoding="utf-8") as log:
-            log.write(f"{datetime.now().isoformat(timespec='seconds')} {message}\\n")
+            log.write(f"{datetime.now().isoformat(timespec='seconds')} {message}\n")
     except Exception:
         pass
 
@@ -526,9 +527,20 @@ def _start_power_request():
             kernel32.CloseHandle(handle)
             _power_debug(f"PowerSetRequest(SystemRequired) FAILED winerr={error}")
             return False
+        if not set_request(handle, _POWER_REQUEST_DISPLAY_REQUIRED):
+            error = ctypes.get_last_error()
+            clear = kernel32.PowerClearRequest
+            clear.argtypes = [wintypes.HANDLE, ctypes.c_int]
+            clear.restype = wintypes.BOOL
+            clear(handle, _POWER_REQUEST_SYSTEM_REQUIRED)
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel32.CloseHandle.restype = wintypes.BOOL
+            kernel32.CloseHandle(handle)
+            _power_debug(f"PowerSetRequest(DisplayRequired) FAILED winerr={error}")
+            return False
         _POWER_REQUEST_HANDLE = handle
         _POWER_REQUEST_ACTIVE = True
-        _power_debug("PowerSetRequest(SystemRequired) ACTIVE")
+        _power_debug("PowerSetRequest(SystemRequired + DisplayRequired) ACTIVE")
         return True
     except Exception as exc:
         _power_debug(f"Power request EXCEPTION {exc!r}")
@@ -551,8 +563,13 @@ def _clear_power_request():
         close = kernel32.CloseHandle
         close.argtypes = [wintypes.HANDLE]
         close.restype = wintypes.BOOL
-        if was_active and not clear(handle, _POWER_REQUEST_SYSTEM_REQUIRED):
-            _power_debug(f"PowerClearRequest FAILED winerr={ctypes.get_last_error()}")
+        if was_active:
+            for request_type, label in (
+                (_POWER_REQUEST_SYSTEM_REQUIRED, "SystemRequired"),
+                (_POWER_REQUEST_DISPLAY_REQUIRED, "DisplayRequired"),
+            ):
+                if not clear(handle, request_type):
+                    _power_debug(f"PowerClearRequest({label}) FAILED winerr={ctypes.get_last_error()}")
         if not close(handle):
             _power_debug(f"CloseHandle(power request) FAILED winerr={ctypes.get_last_error()}")
         else:
@@ -577,7 +594,7 @@ def _last_input_tick():
 
 
 def _ddc_set_power(value):
-    """Send an MCCS VCP D6 power-mode command to each active physical monitor."""
+    """Send an MCCS VCP D6 power-mode command only when the monitor advertises it."""
     if not IS_WIN:
         return 0, 0
     dxva2 = None
@@ -595,6 +612,12 @@ def _ddc_set_power(value):
         destroy = dxva2.DestroyPhysicalMonitors
         destroy.argtypes = [wintypes.DWORD, ctypes.POINTER(_PHYSICAL_MONITOR)]
         destroy.restype = wintypes.BOOL
+        get_caps_len = dxva2.GetCapabilitiesStringLength
+        get_caps_len.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        get_caps_len.restype = wintypes.BOOL
+        get_caps = dxva2.CapabilitiesRequestAndCapabilitiesReply
+        get_caps.argtypes = [wintypes.HANDLE, ctypes.c_char_p, wintypes.DWORD]
+        get_caps.restype = wintypes.BOOL
     except Exception as exc:
         _power_debug(f"DDC/CI DLL/API load failed: {exc!r}")
         return 0, 0
@@ -639,13 +662,31 @@ def _ddc_set_power(value):
             try:
                 for monitor in physical:
                     description = str(monitor.szPhysicalMonitorDescription).strip()
+                    caps_len = wintypes.DWORD(0)
+                    advertised = None
+                    if get_caps_len(monitor.hPhysicalMonitor, ctypes.byref(caps_len)) and caps_len.value:
+                        caps_buffer = ctypes.create_string_buffer(caps_len.value + 1)
+                        if get_caps(monitor.hPhysicalMonitor, caps_buffer, len(caps_buffer)):
+                            caps_text = caps_buffer.value.decode("ascii", errors="ignore")
+                            match = re.search(r"\\bD6(?:\\(([^)]*)\\))?", caps_text, re.IGNORECASE)
+                            if match and match.group(1) is not None:
+                                advertised = {
+                                    int(item, 16) for item in re.findall(r"[0-9A-Fa-f]{2}", match.group(1))
+                                }
+                    if advertised is not None and value not in advertised:
+                        _power_debug(
+                            f"DDC VCP D6=0x{value:02X} skipped for {description!r}; "
+                            f"monitor advertises {sorted(advertised)} only"
+                        )
+                        continue
                     attempted += 1
                     ok = bool(set_vcp(monitor.hPhysicalMonitor, _DDC_POWER_FEATURE, value))
                     if ok:
                         succeeded += 1
                     _power_debug(
                         f"DDC VCP D6=0x{value:02X} monitor={description!r} "
-                        f"success={ok} winerr={0 if ok else ctypes.get_last_error()}"
+                        f"success={ok} advertised={sorted(advertised) if advertised is not None else 'unspecified'} "
+                        f"winerr={0 if ok else ctypes.get_last_error()}"
                     )
             finally:
                 destroy(count.value, physical)
@@ -669,7 +710,11 @@ def monitor_off():
     if not IS_WIN:
         return 0
     power_request_ok = _start_power_request()
-    legacy_request_ok = _set_execution_state(ES_CONTINUOUS | ES_SYSTEM_REQUIRED) != 0
+    # Keep Windows' logical display active while DDC/CI turns off the physical panel.
+    # This avoids using WM_MONITORPOWER, which can start Modern Standby on this laptop.
+    legacy_request_ok = _set_execution_state(
+        ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED
+    ) != 0
     _SCREEN_OFF_LAST_INPUT = _last_input_tick()
     _SCREEN_OFF_HOLD_ACTIVE = power_request_ok or legacy_request_ok
     attempted, succeeded = _ddc_set_power(_DDC_POWER_OFF)
@@ -677,6 +722,8 @@ def monitor_off():
         f"ScreenOff DDC result: monitors={attempted}, success={succeeded}, "
         f"PowerRequest={power_request_ok}, SetThreadExecutionState={legacy_request_ok}"
     )
+    if succeeded <= 0:
+        release_system_awake_request()
     return succeeded
 
 
