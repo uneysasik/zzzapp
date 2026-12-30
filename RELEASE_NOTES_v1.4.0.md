@@ -11,6 +11,7 @@
 - PWA manifest, 192 / 512 icons, service worker shell cache, and iOS home-screen metadata.
 - DDC/CI physical-monitor power control using MCCS VCP 0xD6, with a check against advertised values before sending power-off.
 - A desktop toolbar screen toggle with a red screen-off action and green wake action; the state follows successful DDC/CI commands and resets after physical input wakes the monitor.
+- A desktop toolbar screen toggle with a red screen-off action and green wake action; the state follows successful DDC/CI commands and resets after physical input wakes the monitor.
 
 ## Important limitations
 - The built-in LAN phone server is still HTTP. Android's full PWA installation and service-worker features require HTTPS (except localhost); iPhone Safari can add the page to the Home Screen, but service workers still require HTTPS. The LAN control endpoint remains unencrypted and must only be used on trusted private networks.
