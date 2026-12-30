@@ -1,7 +1,9 @@
 # Zzzapp 1.4.0 — Preview
 
 ## Added
-- Independent desktop Alarm / Reminder countdown with optional title, pause/resume, looping alarm sound, stop, and 5-minute snooze.
+- Multiple independent desktop Alarm / Reminder countdowns with optional titles. Each reminder has its own running, paused, ready, or ringing state; several can run simultaneously.
+- A large live countdown for the selected reminder, plus a selectable reminder list. Add and start reminders, switch the displayed timer by selecting a list item, pause/resume, snooze for 5 minutes, reset, and delete.
+- Phone Alarm tab can select an existing reminder or choose “New reminder” to create another timer from the phone.
 - Alarm state persistence so a running countdown or ringing alarm can be restored when Zzzapp starts again.
 - Phone alarm controls for starting, pausing, resuming, snoozing, and stopping the desktop alarm.
 - Compact 15 / 30 / 45 / 60 minute quick presets on the main desktop timer page; while running, presets become +5 / +15 / +30 minute extensions.
