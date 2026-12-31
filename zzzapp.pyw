@@ -45,7 +45,7 @@ except Exception:
     QSoundEffect = None
 
 APP = "Zzzapp"
-VERSION = "1.4.2"
+VERSION = "1.4.3"
 # Güncelleme denetimi için latest.json adresi (https). Boşsa özellik kapalı kalır.
 # Örnek: "https://raw.githubusercontent.com/KULLANICI/zzzapp/main/latest.json"
 UPDATE_URL = "https://raw.githubusercontent.com/uneysasik/zzzapp/main/latest.json"
@@ -2833,8 +2833,13 @@ class Main(QWidget):
         alarm = self._selected_alarm()
         if load_form and alarm:
             self.alarm_title_edit.setText(alarm["title"])
-            remaining = self._alarm_remaining(alarm)
-            self.alarm_dh.set_value(min(99, remaining // 3600))
+            # A ready reminder is an editable template: load its saved duration.
+            # Running/paused/ringing reminders show their live remaining time.
+            if alarm["state"] == "ready":
+                remaining = max(1, min(359999, int(alarm.get("duration", 60) or 60)))
+            else:
+                remaining = self._alarm_remaining(alarm)
+            self.alarm_dh.set_value(remaining // 3600)
             self.alarm_dm.set_value((remaining % 3600) // 60)
             self.alarm_ds.set_value(remaining % 60)
         elif load_form and not alarm:
@@ -2842,9 +2847,10 @@ class Main(QWidget):
             self.alarm_dh.set_value(0)
             self.alarm_dm.set_value(1)
             self.alarm_ds.set_value(0)
+        editable = alarm is None or alarm["state"] == "ready"
         for drum in (self.alarm_dh, self.alarm_dm, self.alarm_ds):
-            drum.locked = alarm is not None
-        self.alarm_title_edit.setEnabled(alarm is None)
+            drum.locked = not editable
+        self.alarm_title_edit.setEnabled(editable)
         self._refresh_alarm_list()
         self.update_alarm_ui()
         self.s.setValue("selected_alarm_id", self.selected_alarm_id or "")
@@ -2960,14 +2966,19 @@ class Main(QWidget):
             self._sync_shared_alarms()
             return
 
-        remaining = self._alarm_remaining(alarm)
-        # The rotary drums themselves are the live countdown display.
-        self.alarm_dh.set_value(min(99, remaining // 3600), animate=True)
-        self.alarm_dm.set_value((remaining % 3600) // 60, animate=True)
-        self.alarm_ds.set_value(remaining % 60, animate=True)
+        state = alarm["state"]
+        editable = state == "ready"
+        # Do not repaint an editable Ready form from the model on every timer
+        # tick; another active reminder may be counting down simultaneously.
+        # Active/paused/ringing alarms remain locked and display their live time.
+        if not editable:
+            remaining = self._alarm_remaining(alarm)
+            self.alarm_dh.set_value(remaining // 3600, animate=True)
+            self.alarm_dm.set_value((remaining % 3600) // 60, animate=True)
+            self.alarm_ds.set_value(remaining % 60, animate=True)
         for drum in (self.alarm_dh, self.alarm_dm, self.alarm_ds):
-            drum.locked = True
-        self.alarm_title_edit.setEnabled(False)
+            drum.locked = not editable
+        self.alarm_title_edit.setEnabled(editable)
         self.alarm_add_btn.setEnabled(False)
         self.alarm_selected_label.setText(alarm["title"] or t("alarm_placeholder"))
         state = alarm["state"]
@@ -3004,9 +3015,19 @@ class Main(QWidget):
         alarm = self._selected_alarm()
         if not alarm:
             return
-        remaining = max(1, int(alarm.get("remaining", alarm["duration"]) or alarm["duration"]))
-        alarm["remaining"] = remaining
-        alarm["end_epoch"] = time.time() + remaining
+        # The selected reminder may be edited while it is in the Ready state.
+        # Read the controls at Start so a user's new drum values are not lost.
+        total = self.alarm_total_from_drums()
+        if total < 1:
+            self.alarm_selected_label.setText(t("alarm_seconds"))
+            return
+        title = self.alarm_title_edit.text().strip()[:80]
+        alarm["title"] = title or alarm["title"] or t(
+            "alarm_name_default", number=self.alarms.index(alarm) + 1
+        )
+        alarm["duration"] = total
+        alarm["remaining"] = total
+        alarm["end_epoch"] = time.time() + total
         alarm["state"] = "running"
         self.alarm_timer.start()
         self._sync_alarm_power_request()
@@ -3076,6 +3097,11 @@ class Main(QWidget):
         alarm["state"] = "ready"
         alarm["remaining"] = alarm["duration"]
         alarm["end_epoch"] = 0.0
+        # Reset the visible form to the saved duration. Ready reminders can
+        # then be adjusted with the rotary drums before starting again.
+        self.alarm_dh.set_value(alarm["duration"] // 3600)
+        self.alarm_dm.set_value((alarm["duration"] % 3600) // 60)
+        self.alarm_ds.set_value(alarm["duration"] % 60)
         if not any(a["state"] == "running" for a in self.alarms):
             self.alarm_timer.stop()
         self._sync_alarm_power_request()
