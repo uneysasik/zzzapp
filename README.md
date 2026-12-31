@@ -30,7 +30,7 @@ The screen-off fix replaces synchronous DDC/CI hardware calls with an asynchrono
 
 ## v1.4.3 alarm editor fix (test candidate)
 
-Ready reminders can be edited with the HH / MM / SS rotary drums and title field. Starting an edited reminder saves the values from the form. The background countdown for another reminder no longer overwrites the editable form every 250 ms. Stopping a reminder restores its saved duration and makes it editable again. Running, paused and ringing reminders remain locked.
+Ready reminders can be edited with the HH / MM / SS rotary drums and title field in both the desktop app and phone page. Starting an edited reminder saves the values from the interface where Start was pressed; phone edits are sent explicitly rather than accidentally using the desktop form. Background countdown ticks and phone polling no longer overwrite an editable form while another reminder is running. Stopping a reminder restores its saved duration and makes it editable again. Running, paused and ringing reminders remain locked while their countdown drums stay live.
 
 ## Download
 
