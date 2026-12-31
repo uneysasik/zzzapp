@@ -3056,6 +3056,7 @@ class Main(QWidget):
         alarm["title"] = entered_title or alarm["title"] or t(
             "alarm_name_default", number=self.alarms.index(alarm) + 1
         )
+        self.alarm_title_edit.setText(alarm["title"])
         alarm["duration"] = total
         alarm["remaining"] = total
         alarm["end_epoch"] = time.time() + total
