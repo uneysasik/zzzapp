@@ -1363,13 +1363,17 @@ function render(){
   // must not overwrite edits while this or another reminder is being changed.
   const nextFormKey=(phoneAlarm.id||'')+':'+alarmState;
   if(nextFormKey!==alarmFormKey){
-    const formSeconds=phoneAlarm.id
-      ? (alarmState==='ready'?Math.max(1,Number(phoneAlarm.duration)||Number(phoneAlarm.remaining)||60):alarmRemaining)
-      : 60;
-    setAlarmDrums(formSeconds);
+    if(alarmEditable){
+      const formSeconds=phoneAlarm.id
+        ? Math.max(1,Number(phoneAlarm.duration)||Number(phoneAlarm.remaining)||60)
+        : 60;
+      setAlarmDrums(formSeconds);
+    }
     $('#phoneAlarmTitle').value=phoneAlarm.id?(phoneAlarm.title||''):'';
     alarmFormKey=nextFormKey;
   }
+  // Locked active alarms remain live countdown displays on every poll.
+  if(!alarmEditable)setAlarmDrums(alarmRemaining);
   $('#alarmDrums').classList.toggle('locked',!alarmEditable);
   const alarmLabel=phoneAlarm.ringing?'{{alarm_ringing}}':
     phoneAlarm.active?'{{alarm_run_phone}}':phoneAlarm.paused?'{{alarm_paused_phone}}':'{{alarm_idle_phone}}';
