@@ -815,6 +815,7 @@ class Bridge(QObject):
     wake_req = Signal()
     screenoff_req = Signal()
     alarm_start_req = Signal(int, str)
+    alarm_start_selected_req = Signal(int, str)
     alarm_select_req = Signal(str)
     alarm_toggle_req = Signal()
     alarm_stop_req = Signal()
@@ -1293,6 +1294,7 @@ $('#tdur').onclick=()=>setMode('dur');$('#tclk').onclick=()=>setMode('clk');
 
 let running=false,endLocal=0,online=true,curAct='shutdown',activeView='timer';
 let phoneAlarm={active:false,paused:false,ringing:false,remaining:0,title:''},phoneAlarms=[],selectedAlarmId='',alarmEndLocal=0,pwaNotice='';
+let alarmFormKey=null;
 let screenStatusSeen=false,screenStatusStamp=0,screenNotice='',screenNoticeUntil=0;
 const fmt=s=>pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60);
 async function poll(){
@@ -1355,8 +1357,20 @@ function render(){
   $('#alarm').classList.toggle('hidden',activeView!=='alarm');
   let msg='';
   const alarmRemaining=phoneAlarm.active?Math.max(0,Math.ceil((alarmEndLocal-Date.now())/1000)):(phoneAlarm.remaining||0);
-  if(phoneAlarm.id){setAlarmDrums(alarmRemaining);$('#alarmDrums').classList.add('locked')}
-  else $('#alarmDrums').classList.remove('locked');
+  const alarmState=phoneAlarm.state||(phoneAlarm.active?'running':phoneAlarm.paused?'paused':phoneAlarm.ringing?'ringing':'ready');
+  const alarmEditable=!phoneAlarm.id||alarmState==='ready';
+  // Load the form only when the selected alarm or its state changes. Polling
+  // must not overwrite edits while this or another reminder is being changed.
+  const nextFormKey=(phoneAlarm.id||'')+':'+alarmState;
+  if(nextFormKey!==alarmFormKey){
+    const formSeconds=phoneAlarm.id
+      ? (alarmState==='ready'?Math.max(1,Number(phoneAlarm.duration)||Number(phoneAlarm.remaining)||60):alarmRemaining)
+      : 60;
+    setAlarmDrums(formSeconds);
+    $('#phoneAlarmTitle').value=phoneAlarm.id?(phoneAlarm.title||''):'';
+    alarmFormKey=nextFormKey;
+  }
+  $('#alarmDrums').classList.toggle('locked',!alarmEditable);
   const alarmLabel=phoneAlarm.ringing?'{{alarm_ringing}}':
     phoneAlarm.active?'{{alarm_run_phone}}':phoneAlarm.paused?'{{alarm_paused_phone}}':'{{alarm_idle_phone}}';
   $('#phoneAlarmStatus').textContent=(phoneAlarm.title?phoneAlarm.title+' · ':'')+alarmLabel;
@@ -1364,7 +1378,7 @@ function render(){
     phoneAlarm.active?'{{alarm_pause_phone}}':phoneAlarm.paused?'{{alarm_resume_phone}}':'{{alarm_start_phone}}';
   $('#phoneAlarmSnooze').classList.toggle('hidden',!phoneAlarm.ringing);
   $('#phoneAlarmStop').classList.toggle('hidden',!phoneAlarm.active&&!phoneAlarm.paused&&!phoneAlarm.ringing);
-  $('#phoneAlarmTitle').disabled=!!phoneAlarm.id;
+  $('#phoneAlarmTitle').disabled=!alarmEditable;
   if(screenNotice&&Date.now()<screenNoticeUntil)msg=screenNotice;
   else if(pwaNotice)msg=pwaNotice;
   const rem=Math.max(0,Math.ceil((endLocal-Date.now())/1000));
@@ -1563,7 +1577,14 @@ $('#plus').onclick=()=>send('extend',{seconds:900});
 $('#cancel').onclick=()=>send('cancel');
 $('#phoneAlarmToggle').onclick=()=>{
   if(phoneAlarm.ringing){send('alarm/stop');return}
-  if(phoneAlarm.id){send('alarm/toggle');return}
+  if(phoneAlarm.id){
+    if(phoneAlarm.state==='ready'){
+      const seconds=alarmDrumSeconds();
+      if(seconds>0)send('alarm/start-selected',{seconds,title:$('#phoneAlarmTitle').value});
+      else $('#phoneAlarmStatus').textContent='{{alarm_seconds}}';
+    }else send('alarm/toggle');
+    return;
+  }
   const seconds=alarmDrumSeconds();
   if(seconds>0)send('alarm/start',{seconds,title:$('#phoneAlarmTitle').value});
   else $('#phoneAlarmStatus').textContent='{{alarm_seconds}}';
@@ -1709,6 +1730,12 @@ def make_handler(token, bridge, page):
                     self._send(400, '{"ok":false,"error":"seconds_out_of_range"}')
                     return
                 bridge.alarm_start_req.emit(sec, title)
+            elif rest == "alarm/start-selected":
+                title = str(data.get("title", ""))[:80]
+                if not 1 <= sec <= 99 * 3600 + 59 * 60 + 59:
+                    self._send(400, '{"ok":false,"error":"seconds_out_of_range"}')
+                    return
+                bridge.alarm_start_selected_req.emit(sec, title)
             elif rest == "alarm/select":
                 bridge.alarm_select_req.emit(alarm_id)
             elif rest == "alarm/toggle":
@@ -3011,18 +3038,18 @@ class Main(QWidget):
         else:
             self._start_selected_alarm()
 
-    def _start_selected_alarm(self):
+    def _start_selected_alarm(self, total=None, title=None):
         alarm = self._selected_alarm()
-        if not alarm:
+        if not alarm or alarm["state"] != "ready":
             return
-        # The selected reminder may be edited while it is in the Ready state.
-        # Read the controls at Start so a user's new drum values are not lost.
-        total = self.alarm_total_from_drums()
-        if total < 1:
+        # Desktop starts read the drums; phone starts supply their own values.
+        total = self.alarm_total_from_drums() if total is None else int(total)
+        if not 1 <= total <= 359999:
             self.alarm_selected_label.setText(t("alarm_seconds"))
             return
-        title = self.alarm_title_edit.text().strip()[:80]
-        alarm["title"] = title or alarm["title"] or t(
+        entered_title = self.alarm_title_edit.text() if title is None else str(title)
+        entered_title = entered_title.strip()[:80]
+        alarm["title"] = entered_title or alarm["title"] or t(
             "alarm_name_default", number=self.alarms.index(alarm) + 1
         )
         alarm["duration"] = total
@@ -3469,6 +3496,13 @@ class Main(QWidget):
         self.show_page(1)
         self.start_alarm(total, title)
 
+    def remote_alarm_start_selected(self, total, title):
+        alarm = self._selected_alarm()
+        if not alarm or alarm["state"] != "ready":
+            return
+        self.show_page(1)
+        self._start_selected_alarm(total=total, title=title)
+
     # ---- mantık
     def compute_total(self):
         h, m, s = self.dh.value, self.dm.value, self.ds.value
@@ -3785,6 +3819,7 @@ def main():
         bridge.keyboard_text.connect(w.keyboard_text)
         bridge.keyboard_key.connect(w.keyboard_key)
         bridge.alarm_start_req.connect(w.remote_alarm_start)
+        bridge.alarm_start_selected_req.connect(w.remote_alarm_start_selected)
         bridge.alarm_select_req.connect(w.remote_alarm_select)
         bridge.alarm_toggle_req.connect(w.toggle_alarm)
         bridge.alarm_stop_req.connect(w.stop_alarm)
