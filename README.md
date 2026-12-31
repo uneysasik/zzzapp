@@ -24,9 +24,13 @@ The published v1.4.0 release adds multiple independent reminders, phone-based al
 
 **Screen-off note:** Zzzapp uses Windows’ standard `WM_SYSCOMMAND` / `SC_MONITORPOWER` request (`2` = display off, `-1` = display on). It posts this request asynchronously to top-level windows instead of waiting for DDC/CI hardware or monitor-driver responses. A successful post means Windows queued the request; it cannot guarantee that every monitor, adapter, dock, or driver will physically switch off.
 
-## v1.4.2 maintenance update
+## v1.4.2 maintenance release
 
-The screen-off fix replaces synchronous DDC/CI hardware calls with an asynchronous Windows display-power message. The phone interface reports when Windows queues the request. This candidate still requires a Windows build and real monitor testing before publication.
+The screen-off fix replaces synchronous DDC/CI hardware calls with an asynchronous Windows display-power message. The phone interface reports when Windows queues the request. The 1.4.2 build was tested on a Windows PC before publication.
+
+## v1.4.3 alarm editor fix (test candidate)
+
+Ready reminders can be edited with the HH / MM / SS rotary drums and title field. Starting an edited reminder saves the values from the form. The background countdown for another reminder no longer overwrites the editable form every 250 ms. Stopping a reminder restores its saved duration and makes it editable again. Running, paused and ringing reminders remain locked.
 
 ## Download
 
@@ -85,6 +89,10 @@ Zzzapp, Windows bilgisayarınızı geri sayım veya belirli bir saate göre kapa
 - Sistem tepsisi kontrolleri ve isteğe bağlı Windows başlangıcı.
 - Türkçe, İngilizce, Hollandaca ve Fransızca arayüz.
 
+### 1.4.3 alarm düzenleme düzeltmesi (test adayı)
+
+Hazır durumdaki hatırlatıcılar HH / MM / SS tamburları ve başlık alanı üzerinden düzenlenebilir. Başlatıldığında formdaki yeni süre ve başlık kaydedilir. Başka bir hatırlatıcı geri sayarken hazır hatırlatıcının formu artık her 250 ms'de eski değerlerle ezilmez. Durdurulan alarmın kayıtlı süresi tamburlara geri yüklenir ve tamburlar yeniden düzenlemeye açılır. Çalışan, duraklatılmış ve çalan alarmlar canlı geri sayım için kilitli kalır.
+
 ### İndirme
 
 Güncel **Zzzapp-Setup.exe** kurulum dosyasını [UNYS Software Hub](https://unys-software-hub.pages.dev/) üzerinden indirebilirsiniz.
@@ -103,7 +111,7 @@ Windows, Python 3.10+ ve Inno Setup 6 gereklidir. `build_windows.bat` dosyasın�
 
 ## Sürüm
 
-Güncel genel indirme sürümü: 1.3 — UNYS Software Hub üzerinden yayımlanmıştır.
+Güncel genel indirme sürümü: 1.4.2 — UNYS Software Hub üzerinden yayımlanmıştır.
 
 ### 1.4.0 yayımlanmış sürüm
 
@@ -115,4 +123,4 @@ Yayımlanan 1.4.0 sürümü; birden fazla bağımsız hatırlatıcıyı, telefon
 
 ### 1.4.2 bakım güncellemesi
 
-Ekran kapatma düzeltmesi, senkron DDC/CI donanım çağrıları yerine Windows’un asenkron ekran güç isteğini kullanır. Telefon arayüzü, isteğin Windows kuyruğuna alınıp alınmadığını gösterir. Bu sürüm adayı yayımlanmadan önce Windows üzerinde derlenmeli ve gerçek monitörde test edilmelidir.
+Ekran kapatma düzeltmesi, senkron DDC/CI donanım çağrıları yerine Windows’un asenkron ekran güç isteğini kullanır. Telefon arayüzü, isteğin Windows kuyruğuna alınıp alınmadığını gösterir. 1.4.2 sürümü Windows bilgisayarda derlenip gerçek monitörde test edildikten sonra yayımlanmıştır.
