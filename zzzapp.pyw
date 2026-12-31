@@ -45,7 +45,7 @@ except Exception:
     QSoundEffect = None
 
 APP = "Zzzapp"
-VERSION = "1.4.2"
+VERSION = "1.4.3"
 # Güncelleme denetimi için latest.json adresi (https). Boşsa özellik kapalı kalır.
 # Örnek: "https://raw.githubusercontent.com/KULLANICI/zzzapp/main/latest.json"
 UPDATE_URL = "https://raw.githubusercontent.com/uneysasik/zzzapp/main/latest.json"
@@ -815,6 +815,7 @@ class Bridge(QObject):
     wake_req = Signal()
     screenoff_req = Signal()
     alarm_start_req = Signal(int, str)
+    alarm_start_selected_req = Signal(int, str)
     alarm_select_req = Signal(str)
     alarm_toggle_req = Signal()
     alarm_stop_req = Signal()
@@ -1293,6 +1294,7 @@ $('#tdur').onclick=()=>setMode('dur');$('#tclk').onclick=()=>setMode('clk');
 
 let running=false,endLocal=0,online=true,curAct='shutdown',activeView='timer';
 let phoneAlarm={active:false,paused:false,ringing:false,remaining:0,title:''},phoneAlarms=[],selectedAlarmId='',alarmEndLocal=0,pwaNotice='';
+let alarmFormKey=null;
 let screenStatusSeen=false,screenStatusStamp=0,screenNotice='',screenNoticeUntil=0;
 const fmt=s=>pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60);
 async function poll(){
@@ -1355,8 +1357,24 @@ function render(){
   $('#alarm').classList.toggle('hidden',activeView!=='alarm');
   let msg='';
   const alarmRemaining=phoneAlarm.active?Math.max(0,Math.ceil((alarmEndLocal-Date.now())/1000)):(phoneAlarm.remaining||0);
-  if(phoneAlarm.id){setAlarmDrums(alarmRemaining);$('#alarmDrums').classList.add('locked')}
-  else $('#alarmDrums').classList.remove('locked');
+  const alarmState=phoneAlarm.state||(phoneAlarm.active?'running':phoneAlarm.paused?'paused':phoneAlarm.ringing?'ringing':'ready');
+  const alarmEditable=!phoneAlarm.id||alarmState==='ready';
+  // Load the form only when the selected alarm or its state changes. Polling
+  // must not overwrite edits while this or another reminder is being changed.
+  const nextFormKey=(phoneAlarm.id||'')+':'+alarmState;
+  if(nextFormKey!==alarmFormKey){
+    if(alarmEditable){
+      const formSeconds=phoneAlarm.id
+        ? Math.max(1,Number(phoneAlarm.duration)||Number(phoneAlarm.remaining)||60)
+        : 60;
+      setAlarmDrums(formSeconds);
+    }
+    $('#phoneAlarmTitle').value=phoneAlarm.id?(phoneAlarm.title||''):'';
+    alarmFormKey=nextFormKey;
+  }
+  // Locked active alarms remain live countdown displays on every poll.
+  if(!alarmEditable)setAlarmDrums(alarmRemaining);
+  $('#alarmDrums').classList.toggle('locked',!alarmEditable);
   const alarmLabel=phoneAlarm.ringing?'{{alarm_ringing}}':
     phoneAlarm.active?'{{alarm_run_phone}}':phoneAlarm.paused?'{{alarm_paused_phone}}':'{{alarm_idle_phone}}';
   $('#phoneAlarmStatus').textContent=(phoneAlarm.title?phoneAlarm.title+' · ':'')+alarmLabel;
@@ -1364,7 +1382,7 @@ function render(){
     phoneAlarm.active?'{{alarm_pause_phone}}':phoneAlarm.paused?'{{alarm_resume_phone}}':'{{alarm_start_phone}}';
   $('#phoneAlarmSnooze').classList.toggle('hidden',!phoneAlarm.ringing);
   $('#phoneAlarmStop').classList.toggle('hidden',!phoneAlarm.active&&!phoneAlarm.paused&&!phoneAlarm.ringing);
-  $('#phoneAlarmTitle').disabled=!!phoneAlarm.id;
+  $('#phoneAlarmTitle').disabled=!alarmEditable;
   if(screenNotice&&Date.now()<screenNoticeUntil)msg=screenNotice;
   else if(pwaNotice)msg=pwaNotice;
   const rem=Math.max(0,Math.ceil((endLocal-Date.now())/1000));
@@ -1563,7 +1581,14 @@ $('#plus').onclick=()=>send('extend',{seconds:900});
 $('#cancel').onclick=()=>send('cancel');
 $('#phoneAlarmToggle').onclick=()=>{
   if(phoneAlarm.ringing){send('alarm/stop');return}
-  if(phoneAlarm.id){send('alarm/toggle');return}
+  if(phoneAlarm.id){
+    if(phoneAlarm.state==='ready'){
+      const seconds=alarmDrumSeconds();
+      if(seconds>0)send('alarm/start-selected',{seconds,title:$('#phoneAlarmTitle').value});
+      else $('#phoneAlarmStatus').textContent='{{alarm_seconds}}';
+    }else send('alarm/toggle');
+    return;
+  }
   const seconds=alarmDrumSeconds();
   if(seconds>0)send('alarm/start',{seconds,title:$('#phoneAlarmTitle').value});
   else $('#phoneAlarmStatus').textContent='{{alarm_seconds}}';
@@ -1709,6 +1734,12 @@ def make_handler(token, bridge, page):
                     self._send(400, '{"ok":false,"error":"seconds_out_of_range"}')
                     return
                 bridge.alarm_start_req.emit(sec, title)
+            elif rest == "alarm/start-selected":
+                title = str(data.get("title", ""))[:80]
+                if not 1 <= sec <= 99 * 3600 + 59 * 60 + 59:
+                    self._send(400, '{"ok":false,"error":"seconds_out_of_range"}')
+                    return
+                bridge.alarm_start_selected_req.emit(sec, title)
             elif rest == "alarm/select":
                 bridge.alarm_select_req.emit(alarm_id)
             elif rest == "alarm/toggle":
@@ -2833,8 +2864,13 @@ class Main(QWidget):
         alarm = self._selected_alarm()
         if load_form and alarm:
             self.alarm_title_edit.setText(alarm["title"])
-            remaining = self._alarm_remaining(alarm)
-            self.alarm_dh.set_value(min(99, remaining // 3600))
+            # A ready reminder is an editable template: load its saved duration.
+            # Running/paused/ringing reminders show their live remaining time.
+            if alarm["state"] == "ready":
+                remaining = max(1, min(359999, int(alarm.get("duration", 60) or 60)))
+            else:
+                remaining = self._alarm_remaining(alarm)
+            self.alarm_dh.set_value(remaining // 3600)
             self.alarm_dm.set_value((remaining % 3600) // 60)
             self.alarm_ds.set_value(remaining % 60)
         elif load_form and not alarm:
@@ -2842,9 +2878,10 @@ class Main(QWidget):
             self.alarm_dh.set_value(0)
             self.alarm_dm.set_value(1)
             self.alarm_ds.set_value(0)
+        editable = alarm is None or alarm["state"] == "ready"
         for drum in (self.alarm_dh, self.alarm_dm, self.alarm_ds):
-            drum.locked = alarm is not None
-        self.alarm_title_edit.setEnabled(alarm is None)
+            drum.locked = not editable
+        self.alarm_title_edit.setEnabled(editable)
         self._refresh_alarm_list()
         self.update_alarm_ui()
         self.s.setValue("selected_alarm_id", self.selected_alarm_id or "")
@@ -2960,14 +2997,19 @@ class Main(QWidget):
             self._sync_shared_alarms()
             return
 
-        remaining = self._alarm_remaining(alarm)
-        # The rotary drums themselves are the live countdown display.
-        self.alarm_dh.set_value(min(99, remaining // 3600), animate=True)
-        self.alarm_dm.set_value((remaining % 3600) // 60, animate=True)
-        self.alarm_ds.set_value(remaining % 60, animate=True)
+        state = alarm["state"]
+        editable = state == "ready"
+        # Do not repaint an editable Ready form from the model on every timer
+        # tick; another active reminder may be counting down simultaneously.
+        # Active/paused/ringing alarms remain locked and display their live time.
+        if not editable:
+            remaining = self._alarm_remaining(alarm)
+            self.alarm_dh.set_value(remaining // 3600, animate=True)
+            self.alarm_dm.set_value((remaining % 3600) // 60, animate=True)
+            self.alarm_ds.set_value(remaining % 60, animate=True)
         for drum in (self.alarm_dh, self.alarm_dm, self.alarm_ds):
-            drum.locked = True
-        self.alarm_title_edit.setEnabled(False)
+            drum.locked = not editable
+        self.alarm_title_edit.setEnabled(editable)
         self.alarm_add_btn.setEnabled(False)
         self.alarm_selected_label.setText(alarm["title"] or t("alarm_placeholder"))
         state = alarm["state"]
@@ -3000,13 +3042,24 @@ class Main(QWidget):
         else:
             self._start_selected_alarm()
 
-    def _start_selected_alarm(self):
+    def _start_selected_alarm(self, total=None, title=None):
         alarm = self._selected_alarm()
-        if not alarm:
+        if not alarm or alarm["state"] != "ready":
             return
-        remaining = max(1, int(alarm.get("remaining", alarm["duration"]) or alarm["duration"]))
-        alarm["remaining"] = remaining
-        alarm["end_epoch"] = time.time() + remaining
+        # Desktop starts read the drums; phone starts supply their own values.
+        total = self.alarm_total_from_drums() if total is None else int(total)
+        if not 1 <= total <= 359999:
+            self.alarm_selected_label.setText(t("alarm_seconds"))
+            return
+        entered_title = self.alarm_title_edit.text() if title is None else str(title)
+        entered_title = entered_title.strip()[:80]
+        alarm["title"] = entered_title or alarm["title"] or t(
+            "alarm_name_default", number=self.alarms.index(alarm) + 1
+        )
+        self.alarm_title_edit.setText(alarm["title"])
+        alarm["duration"] = total
+        alarm["remaining"] = total
+        alarm["end_epoch"] = time.time() + total
         alarm["state"] = "running"
         self.alarm_timer.start()
         self._sync_alarm_power_request()
@@ -3076,6 +3129,11 @@ class Main(QWidget):
         alarm["state"] = "ready"
         alarm["remaining"] = alarm["duration"]
         alarm["end_epoch"] = 0.0
+        # Reset the visible form to the saved duration. Ready reminders can
+        # then be adjusted with the rotary drums before starting again.
+        self.alarm_dh.set_value(alarm["duration"] // 3600)
+        self.alarm_dm.set_value((alarm["duration"] % 3600) // 60)
+        self.alarm_ds.set_value(alarm["duration"] % 60)
         if not any(a["state"] == "running" for a in self.alarms):
             self.alarm_timer.stop()
         self._sync_alarm_power_request()
@@ -3443,6 +3501,13 @@ class Main(QWidget):
         self.show_page(1)
         self.start_alarm(total, title)
 
+    def remote_alarm_start_selected(self, total, title):
+        alarm = self._selected_alarm()
+        if not alarm or alarm["state"] != "ready":
+            return
+        self.show_page(1)
+        self._start_selected_alarm(total=total, title=title)
+
     # ---- mantık
     def compute_total(self):
         h, m, s = self.dh.value, self.dm.value, self.ds.value
@@ -3759,6 +3824,7 @@ def main():
         bridge.keyboard_text.connect(w.keyboard_text)
         bridge.keyboard_key.connect(w.keyboard_key)
         bridge.alarm_start_req.connect(w.remote_alarm_start)
+        bridge.alarm_start_selected_req.connect(w.remote_alarm_start_selected)
         bridge.alarm_select_req.connect(w.remote_alarm_select)
         bridge.alarm_toggle_req.connect(w.toggle_alarm)
         bridge.alarm_stop_req.connect(w.stop_alarm)
